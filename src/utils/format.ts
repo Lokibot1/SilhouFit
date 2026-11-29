@@ -89,6 +89,12 @@ export function formatSentAgo(iso: string, now = new Date()) {
   return short === 'now' ? 'Sent just now' : /\d[mh]$/.test(short) ? `Sent ${short} ago` : `Sent ${short}`
 }
 
+/** "Seen just now", "Seen 2m ago", "Seen 3h ago", then "Seen Nov 4": the line under a message the other person has read. */
+export function formatSeenAgo(iso: string, now = new Date()) {
+  const short = formatShortAgo(iso, now)
+  return short === 'now' ? 'Seen just now' : /\d[mh]$/.test(short) ? `Seen ${short} ago` : `Seen ${short}`
+}
+
 /** The Manila calendar day of an ISO time, "2026-11-03", for grouping a thread by day. */
 export const manilaDay = (iso: string) => MANILA_DAY.format(new Date(iso))
 

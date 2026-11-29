@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { ThreadMessage } from '../../hooks/useConversation'
 import { CHAT_BRAND_NAME, ROLE_LABEL, displayName, sendFailureCopy } from '../../service/chatApi'
 import { useNow } from '../../hooks/useNow'
-import { formatSentAgo } from '../../utils/format'
+import { formatSeenAgo, formatSentAgo } from '../../utils/format'
 import { Avatar } from '../ui/Avatar'
 import { KralAvatar } from './KralAvatar'
 import { Modal } from '../ui/Modal'
@@ -24,14 +24,15 @@ interface MessageBubbleProps {
   compact?: boolean
   /** The viewer's last sent message: "Sent 2m ago" shows under it. */
   last?: boolean
-  /** The other person has read this message: their tiny avatar sits under it. */
-  seen?: { name: string; avatar: ReactNode }
+  /** The other person has read this message, at `at`: "Seen 2m ago" and their tiny avatar sit under it. */
+  seen?: { name: string; avatar: ReactNode; at: string }
   onRetry: (id: string) => void
   onRemove: (id: string) => void
 }
 
-function SentAgo({ iso }: { iso: string }) {
-  return <>{formatSentAgo(iso, useNow())}</>
+function SentAgo({ iso, seen = false }: { iso: string; seen?: boolean }) {
+  const now = useNow()
+  return <>{seen ? formatSeenAgo(iso, now) : formatSentAgo(iso, now)}</>
 }
 
 export function MessageBubble({ message, enter = false, mine, staff = false, blocked = false, compact = false, last = false, seen, onRetry, onRemove }: MessageBubbleProps) {
@@ -103,7 +104,7 @@ export function MessageBubble({ message, enter = false, mine, staff = false, blo
               'Sending…'
             ) : (
               <>
-                <SentAgo iso={message.createdAt} />
+                <SentAgo iso={seen?.at ?? message.createdAt} seen={!!seen} />
                 {seen && (
                   <span role="img" aria-label={`Seen by ${seen.name}`} className="flex">
                     <span aria-hidden="true">{seen.avatar}</span>

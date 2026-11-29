@@ -11,6 +11,8 @@ interface Listener {
   onStatus: (status: string) => void
   /** Someone is typing in this conversation. */
   onTyping?: (sender: MessageSender) => void
+  /** Someone read this conversation. */
+  onRead?: () => void
 }
 
 interface Shared {
@@ -56,6 +58,7 @@ function connect(topic: string, shared: Shared) {
           const sender = toTyping(payload)
           if (sender) shared.listeners.forEach((listener) => listener.onTyping?.(sender))
         })
+        .on('broadcast', { event: 'read' }, () => shared.listeners.forEach((listener) => listener.onRead?.()))
         .subscribe((status) => !stopped && emit(status))
       const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'TOKEN_REFRESHED' && session) void supabase.realtime.setAuth(session.access_token)
@@ -79,8 +82,8 @@ function connect(topic: string, shared: Shared) {
  * RLS on realtime.messages). `onStatus` gets the channel status (SUBSCRIBED, CHANNEL_ERROR, TIMED_OUT, CLOSED). The token is given to Realtime now
  * and whenever it refreshes. `onTyping` also gets the `typing` broadcasts. Returns the function that stops listening.
  */
-export function subscribeToMessages(topic: string, onMessage: (message: ChatMessage) => void, onStatus: (status: string) => void, onTyping?: (sender: MessageSender) => void) {
-  const listener: Listener = { onMessage, onStatus, onTyping }
+export function subscribeToMessages(topic: string, onMessage: (message: ChatMessage) => void, onStatus: (status: string) => void, onTyping?: (sender: MessageSender) => void, onRead?: () => void) {
+  const listener: Listener = { onMessage, onStatus, onTyping, onRead }
   let shared = open.get(topic)
   if (!shared) {
     shared = { listeners: new Set(), stop: () => {} }

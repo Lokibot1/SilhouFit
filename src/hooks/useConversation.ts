@@ -168,11 +168,21 @@ export function useConversation(conversationId: string) {
     if (arrived.some((message) => message.senderId !== old.selfId)) {
       void markConversationRead(conversationId).catch(() => {})
       // A reply means they have read the thread: refresh the detail so the read receipt moves.
-      void fetchConversation(conversationId).then((detail) => setLive((current) => current && { ...current, detail }), () => {})
+      refreshDetail()
     }
   }
 
-  const sync = () => void fetchMessages(conversationId).then((page) => receive(page.messages), () => {})
+  /** Reads the detail again so the other side's read time (the "Seen" line and tiny avatar) catches up. */
+  const refreshDetail = () => void fetchConversation(conversationId).then((detail) => setLive((current) => current && { ...current, detail }), () => {})
+
+  const sync = () => {
+    void fetchMessages(conversationId).then((page) => receive(page.messages), () => {})
+    // The viewer's last message is still unseen: the other side may have read it since, and nothing else would tell us.
+    const old = liveRef.current
+    const last = old?.messages[old.messages.length - 1]
+    const otherReadAt = role !== 'customer' ? old?.detail.customerReadAt : old?.detail.staffReadAt
+    if (last && !last.status && last.senderId === old?.selfId && (!otherReadAt || Date.parse(otherReadAt) < Date.parse(last.createdAt))) refreshDetail()
+  }
 
   const connection = useChatRealtime({
     topic: conversationTopic(conversationId),
@@ -182,6 +192,7 @@ export function useConversation(conversationId: string) {
     },
     onSync: sync,
     onTyping,
+    onRead: refreshDetail,
   })
 
   useEffect(() => {

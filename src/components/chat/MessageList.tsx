@@ -83,7 +83,7 @@ export function MessageList({ messages, selfId, staff, blocked, compact, otherRe
                 <time dateTime={message.createdAt}>{formatMessageTime(message.createdAt)}</time>
               </li>
             )}
-            <MessageBubble message={message} enter={message.fresh} mine={message.senderId === selfId} staff={staff} blocked={blocked} compact={compact} last={message.id === sentId} seen={message.id === seenId ? other : undefined} onRetry={onRetry} onRemove={onRemove} />
+            <MessageBubble message={message} enter={message.fresh} mine={message.senderId === selfId} staff={staff} blocked={blocked} compact={compact} last={message.id === sentId} seen={message.id === seenId && other && otherReadAt ? { ...other, at: otherReadAt } : undefined} onRetry={onRetry} onRemove={onRemove} />
           </Fragment>
         ))}
         </ol>

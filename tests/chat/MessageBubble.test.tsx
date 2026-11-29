@@ -119,7 +119,7 @@ describe('MessageBubble sent time', () => {
 
 describe('MessageBubble read receipt', () => {
   const sent = { ...failed(), status: undefined }
-  const seen = { name: 'KRAL', avatar: <img src="/favicon.svg" alt="KRAL" /> }
+  const seen = { name: 'KRAL', avatar: <img src="/favicon.svg" alt="KRAL" />, at: new Date(Date.now() - 5 * 60_000).toISOString() }
 
   it('labels the tiny avatar under a read message', () => {
     render(
@@ -128,6 +128,16 @@ describe('MessageBubble read receipt', () => {
       </ul>,
     )
     expect(screen.getByRole('img', { name: 'Seen by KRAL' })).toBeInTheDocument()
+  })
+
+  it('says "Seen 5m ago" instead of "Sent" once it has been read', () => {
+    render(
+      <ul>
+        <MessageBubble message={sent} mine last seen={seen} onRetry={vi.fn()} onRemove={vi.fn()} />
+      </ul>,
+    )
+    expect(screen.getByText('Seen 5m ago')).toBeInTheDocument()
+    expect(screen.queryByText(/^Sent/)).toBeNull()
   })
 
   it('shows nothing when it has not been read', () => {

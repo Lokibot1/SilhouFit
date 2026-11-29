@@ -26,6 +26,8 @@ interface RealtimeOptions {
   onSync: () => void
   /** Someone is typing in this conversation. */
   onTyping?: (sender: MessageSender) => void
+  /** The other side read this conversation. */
+  onRead?: () => void
 }
 
 /**
@@ -33,11 +35,11 @@ interface RealtimeOptions {
  * 'reconnecting' only after the channel reports an error or closes; it stays 'connecting' before the first answer. A dev account has no token,
  * so it opens no channel and polls nothing (every request would be refused anyway).
  */
-export function useChatRealtime({ topic, enabled = true, onMessage, onSync, onTyping }: RealtimeOptions) {
+export function useChatRealtime({ topic, enabled = true, onMessage, onSync, onTyping, onRead }: RealtimeOptions) {
   const [connection, setConnection] = useState<ConnectionState>('connecting')
-  const latest = useRef({ onMessage, onSync, onTyping })
+  const latest = useRef({ onMessage, onSync, onTyping, onRead })
   useEffect(() => {
-    latest.current = { onMessage, onSync, onTyping }
+    latest.current = { onMessage, onSync, onTyping, onRead }
   })
 
   useEffect(() => {
@@ -77,6 +79,7 @@ export function useChatRealtime({ topic, enabled = true, onMessage, onSync, onTy
         }
       },
       (sender) => latest.current.onTyping?.(sender),
+      () => latest.current.onRead?.(),
     )
     return () => {
       unsubscribe()
