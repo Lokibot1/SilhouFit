@@ -19,7 +19,7 @@ describe('ContactPage', () => {
   it('shows the team email and the contact form', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Contact us' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'team@silhoufit.dev' })[0]).toHaveAttribute('href', 'mailto:team@silhoufit.dev')
+    expect(screen.getAllByRole('link', { name: 'officialkral.23@gmail.com' })[0]).toHaveAttribute('href', 'mailto:officialkral.23@gmail.com')
     expect(screen.getByRole('form', { name: 'Contact the team' })).toBeInTheDocument()
   })
 

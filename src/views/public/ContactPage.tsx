@@ -13,9 +13,9 @@ import { hasProfanity, PROFANITY_ERROR } from '../../utils/profanity'
 import { normalizeName, normalizeEmail, validateEmail, validateName } from '../../utils/signUpValidation'
 
 const META_DESCRIPTION =
-  'Contact the SilhouFit team: write your name, email and message here and it opens in your email app, ready to send to team@silhoufit.dev. Phone is optional.'
+  'Contact the SilhouFit team: write your name, email and message here and it opens in your email app, ready to send to officialkral.23@gmail.com. Phone is optional.'
 
-const TEAM_EMAIL = 'team@silhoufit.dev'
+const TEAM_EMAIL = 'officialkral.23@gmail.com'
 const MESSAGE_MIN = 10
 const MESSAGE_MAX = 500
 const PHONE_MAX = 13
