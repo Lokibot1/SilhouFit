@@ -5,15 +5,17 @@ import { CameraCard, CameraStageControls } from '../../components/ar/CameraOverl
 import { TryOnFlat } from '../../components/ar/TryOnFlat'
 import { RowsSkeleton, STAGE_SIZE, TRY_ON_BODY, TRY_ON_GRID, TryOnPanelSkeleton } from '../../components/ar/TryOnSkeleton'
 import { SectionBoundary } from '../../components/body-setup/SectionBoundary'
-import { fromProfile, SPECS, type Entered } from '../../components/body-setup/measurements'
+import { SPECS } from '../../components/body-setup/measurements'
 import { AlertIcon, CameraIcon, PaletteIcon, RulerIcon, SpinnerIcon } from '../../components/form/icons'
 import { NearViewport } from '../../components/NearViewport'
 import { KRAL_BLOCK, KRAL_BODY, KRAL_LABEL, KRAL_PANEL } from '../../components/profile/profileKral'
 import { ShopHeader } from '../../components/shop/ShopHeader'
 import { KRAL_PRIMARY, KRAL_SECONDARY } from '../../components/shop/shopControls'
+import { SizeAdvice } from '../../components/shop/SizeAdvice'
 import { KRAL_OPTION } from '../../components/shop/SpecSheet'
 import { Tooltip } from '../../components/ui/Tooltip'
 import type { Product } from '../../data/products'
+import { useBodyMeasurements } from '../../hooks/useBodyMeasurements'
 import { useCamera } from '../../hooks/useCamera'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -21,9 +23,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useMetaDescription } from '../../hooks/useMetaDescription'
 import { useProduct } from '../../hooks/useProducts'
 import { useSizeGuide } from '../../hooks/useSizeGuide'
-import { BodyProfileError, getBodyProfile } from '../../service/bodyProfile'
 import type { ProductVariant } from '../../service/fetchProductList'
-import { compareFit, recommendSize, type FitLevel, type FitRegion } from '../../utils/arFit'
+import { compareFit, fitWarning, recommendSize, type FitLevel, type FitRegion } from '../../utils/arFit'
 import { canTryOn, garmentScale } from '../../utils/arGarment'
 import type { TrackStatus } from '../../utils/arPose'
 
@@ -38,7 +39,7 @@ const NO_VARIANTS: ProductVariant[] = []
 const CREDIT_LINK = 'kral-focus underline underline-offset-2 hover:text-kral-fg'
 const LEGEND = 'font-kral-mono text-base font-medium text-kral-fg uppercase md:text-xs md:tracking-[0.08em]'
 const LEVEL: Record<FitLevel, string> = { 'too-tight': 'Too tight', fitted: 'Fitted', regular: 'Regular fit', loose: 'Loose fit', oversized: 'Oversized' }
-const REGION: Record<FitRegion, string> = { chest: 'Chest', waist: 'Waist', shoulders: 'Shoulders', sleeve: 'Sleeve' }
+const REGION: Record<FitRegion, string> = { chest: 'Chest', waist: 'Waist', shoulders: 'Shoulders', sleeve: 'Sleeve', hips: 'Hips', inseam: 'Inseam' }
 const BODY_FIELDS = ['chest', 'shoulders', 'sleeve', 'waist'] as const
 const NOT_TRACKED = 'Preview: not tracked to your body yet'
 const TRACK_HINT: Partial<Record<TrackStatus, string>> = {
@@ -48,8 +49,6 @@ const TRACK_HINT: Partial<Record<TrackStatus, string>> = {
   'too-far': 'Move closer so we can see your shoulders.',
 }
 const CHIP = 'font-kral-mono bg-kral-bg/85 px-3 py-1.5 text-base text-kral-fg backdrop-blur-sm'
-
-type Profile = { status: 'loading' } | { status: 'error' } | { status: 'ready'; entered: Entered | null }
 
 const ease = (cm: number) => `${cm > 0 ? '+' : ''}${cm.toFixed(1)} cm`
 
@@ -93,23 +92,8 @@ export function TryOnPage() {
   useMetaDescription(META_DESCRIPTION)
 
   const loginNext = `/login?next=${encodeURIComponent(pathname + search)}`
-  const [profile, setProfile] = useState<Profile>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  const [expired, setExpired] = useState(false)
-
-  useEffect(() => {
-    if (!signedIn) return
-    const controller = new AbortController()
-    getBodyProfile({ signal: controller.signal }).then(
-      (saved) => setProfile({ status: 'ready', entered: saved ? fromProfile(saved).entered : null }),
-      (error: unknown) => {
-        if (controller.signal.aborted) return
-        if (error instanceof BodyProfileError && error.kind === 'unauthorized') setExpired(true)
-        else setProfile({ status: 'error' })
-      },
-    )
-    return () => controller.abort()
-  }, [signedIn, attempt])
+  const profile = useBodyMeasurements(signedIn)
+  const expired = profile.status === 'expired'
 
   const tryable = !!product && canTryOn(product)
   useEffect(() => {
@@ -126,7 +110,7 @@ export function TryOnPage() {
   const [pickedSize, setPickedSize] = useState<string | null>(null)
   const [pickedColor, setPickedColor] = useState<string | null>(null)
 
-  const entered = profile.status === 'ready' ? profile.entered : null
+  const entered = profile.entered
   // Smallest first; a size with no measurements cannot be tried on.
   const sizes = useMemo(() => guide.guide.rows.filter((r) => r.source !== 'none'), [guide.guide])
   const recommended = useMemo(() => (entered ? recommendSize(entered, sizes) : null), [entered, sizes])
@@ -145,6 +129,9 @@ export function TryOnPage() {
     return { x: Math.max(1, ...all.map((s) => s.x)), y: Math.max(1, ...all.map((s) => s.y)), z: Math.max(1, ...all.map((s) => s.z)) }
   }, [sizes])
   const fit = entered && row ? compareFit(entered, row.values) : null
+  const warning = fit ? fitWarning(fit) : null
+  // Without a recommendation the first size is shown, so say so when it is because every size is too tight.
+  const noMatch = !!entered && sizes.length > 0 && sizes.every((r) => compareFit(entered, r.values).overall === 'too-tight')
 
   if (!user) return <Navigate to={hadUser && !expired ? '/' : loginNext} replace />
   if (expired) return <Navigate to={loginNext} replace />
@@ -289,7 +276,7 @@ export function TryOnPage() {
                     )
                   })}
                 </div>
-                {recommended && <p className={`${KRAL_LABEL} mt-2`}>Recommended for your measurements: {recommended}</p>}
+                <SizeAdvice recommended={recommended} selected={size} warning={noMatch ? null : warning} noMatch={noMatch} />
               </>
             )}
           </div>
@@ -326,10 +313,7 @@ export function TryOnPage() {
               <Failure
                 title="Your measurements did not load"
                 body="The request for your saved measurements failed, most likely because the connection dropped. Check your connection, then try again."
-                onRetry={() => {
-                  setProfile({ status: 'loading' })
-                  setAttempt((n) => n + 1)
-                }}
+                onRetry={profile.retry}
               />
             ) : !fit || Object.keys(fit.regions).length === 0 ? (
               <p className={KRAL_BODY}>Add your measurements to see how each size fits.</p>

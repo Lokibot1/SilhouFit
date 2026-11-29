@@ -6,13 +6,20 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ToastProvider } from '../../src/components/toast/ToastProvider'
 import type { Product } from '../../src/data/products'
 import { clearProductCache } from '../../src/hooks/useProducts'
-import { ProductListError } from '../../src/service/fetchProductList'
+import { getBodyProfile, type BodyProfile } from '../../src/service/bodyProfile'
+import { MEASUREMENT_KEYS, ProductListError, type Measurements } from '../../src/service/fetchProductList'
 import { clearSession, setSession } from '../../src/service/session'
 import { fetchShopProduct } from '../../src/service/fetchShopProducts'
+import { fetchCategoryMeasurements, type SizeMeasurement } from '../../src/service/sizeMeasurements'
 import { ProductPage } from '../../src/views/public/ProductPage'
 
 vi.mock('../../src/service/fetchShopProducts', () => ({ fetchShopProduct: vi.fn(), fetchShopProducts: vi.fn() }))
 const fetchMock = vi.mocked(fetchShopProduct)
+// A customer session would otherwise fetch the body profile and the category's measurements for real.
+vi.mock('../../src/service/bodyProfile', async (original) => ({ ...(await original<typeof import('../../src/service/bodyProfile')>()), getBodyProfile: vi.fn() }))
+vi.mock('../../src/service/sizeMeasurements', () => ({ fetchCategoryMeasurements: vi.fn() }))
+const profileMock = vi.mocked(getBodyProfile)
+const measurementsMock = vi.mocked(fetchCategoryMeasurements)
 
 const variant = (id: string, color: string, size: string, price: number, stock: number) => ({
   id, sku: id, name: null, size, color, colorHex: null, price, stock, imageUrl: null, measurements: null,
@@ -304,5 +311,166 @@ describe('ProductPage purchase', () => {
     await user.click(second)
     expect(second).toHaveAttribute('aria-current', 'true')
     expect(screen.getByText('2/2')).toBeInTheDocument()
+  })
+})
+
+describe('ProductPage size advice', () => {
+  const none = Object.fromEntries(MEASUREMENT_KEYS.map((k) => [k, null])) as Measurements
+  const row = (size: string, chestWidthCm: number): SizeMeasurement => ({ id: size, category: 'Shirt', size, ...none, chestWidthCm, isActive: true, createdAt: '', updatedAt: '' })
+  // Chest 96 cm: S (46) is -4 cm, M (52) +8 cm, L (56) +16 cm, XL (60) +24 cm.
+  const body = { heightCm: 175, weightKg: 70, shoulderWidthCm: null, chestCm: 96, bustCm: null, torsoLengthCm: null, waistCm: null, hipsCm: null, inseamCm: null, outseamCm: null, thighCm: null, armLengthCm: null, bodyModel: 'male', bodyBuild: 'regular' } as BodyProfile
+  const shirt = () =>
+    piece({ category: 'Shirt', colors: [{ name: 'Black', hex: '#111111' }], variants: ['S', 'M', 'L', 'XL'].map((s) => variant(`v-${s}`, 'Black', s, 1500, 10)) })
+  const customer = () => act(() => setSession({ name: 'Test Shopper', email: 'shopper@example.com', role: 'customer' }))
+
+  beforeEach(() => {
+    profileMock.mockResolvedValue(body)
+    measurementsMock.mockResolvedValue([row('S', 46), row('M', 52), row('L', 56), row('XL', 60)])
+    fetchMock.mockResolvedValue(shirt())
+  })
+  afterEach(() => act(() => clearSession()))
+
+  it('asks a guest to sign in, and comes back to this page', async () => {
+    renderPage()
+    const link = await screen.findByRole('link', { name: 'Sign in to get a size recommendation for your measurements.' })
+    expect(link).toHaveAttribute('href', '/login?next=%2Fshop%2Flinen-shirt')
+    expect(profileMock).not.toHaveBeenCalled()
+  })
+
+  it('says nothing to staff', async () => {
+    act(() => setSession({ name: 'Staff', email: 'staff@example.com', role: 'staff' }))
+    renderPage()
+    await screen.findByRole('heading', { level: 2, name: 'Linen Shirt' })
+    expect(screen.queryByText(/recommend/i)).toBeNull()
+    expect(profileMock).not.toHaveBeenCalled()
+  })
+
+  it('shows a skeleton while the measurements load', async () => {
+    customer()
+    profileMock.mockReturnValue(new Promise(() => {}))
+    renderPage()
+    expect(await screen.findByRole('status', { name: 'Loading your size recommendation' })).toBeInTheDocument()
+  })
+
+  it('explains a failed load and tries again', async () => {
+    const user = userEvent.setup()
+    customer()
+    profileMock.mockRejectedValueOnce(new Error('network'))
+    renderPage()
+    expect(await screen.findByText(/Your measurements did not load, so we can't recommend a size/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Recommended: Size M' })).toBeInTheDocument()
+    expect(profileMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for measurements when none are saved', async () => {
+    customer()
+    profileMock.mockResolvedValue(null)
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Add measurements' })).toHaveAttribute('href', '/profile/measurements')
+  })
+
+  it('explains that a piece without measurements cannot be matched', async () => {
+    customer()
+    measurementsMock.mockResolvedValue([])
+    renderPage()
+    expect(await screen.findByText(/its sizes have no measurements to compare with yours/)).toBeInTheDocument()
+  })
+
+  it('selects the recommended size, and warns about too tight and too large sizes', async () => {
+    const user = userEvent.setup()
+    customer()
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Recommended: Size M' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^M\s?\(recommended\)$/ })).toBeChecked()
+    expect(screen.getByRole('group', { name: /Size/ })).toHaveAccessibleDescription(/Recommended: Size M/)
+
+    await user.click(screen.getByRole('radio', { name: 'S' }))
+    expect(screen.getByText('Size S may be too tight at the chest (chest -4.0 cm). Try M, the size recommended for you.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'XL' }))
+    expect(screen.getByText('Size XL may be too large for you (chest +24.0 cm of room). Try M, the size recommended for you.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^M\s?\(recommended\)$/ }))
+    expect(screen.queryByText(/may be too/)).toBeNull()
+  })
+
+  const checkedSizes = () => screen.getAllByRole('radio').filter((r) => (r as HTMLInputElement).name === 'product-size' && (r as HTMLInputElement).checked)
+
+  it('selects nothing for a guest or staff', async () => {
+    const { unmount } = renderPage()
+    await screen.findByRole('heading', { level: 2, name: 'Linen Shirt' })
+    expect(checkedSizes()).toHaveLength(0)
+    unmount()
+    act(() => setSession({ name: 'Staff', email: 'staff@example.com', role: 'staff' }))
+    renderPage()
+    await screen.findByRole('heading', { level: 2, name: 'Linen Shirt' })
+    expect(checkedSizes()).toHaveLength(0)
+  })
+
+  it('recommends the best size still in stock when the closest one is sold out', async () => {
+    customer()
+    fetchMock.mockResolvedValue(
+      piece({ category: 'Shirt', colors: [{ name: 'Black', hex: '#111111' }], variants: [variant('v-S', 'Black', 'S', 1500, 10), variant('v-M', 'Black', 'M', 1500, 0), variant('v-L', 'Black', 'L', 1500, 10), variant('v-XL', 'Black', 'XL', 1500, 10)] }),
+    )
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Recommended: Size L' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^M\s?\(sold out\)$/ })).toBeDisabled()
+    expect(checkedSizes().map((r) => (r as HTMLInputElement).value)).toEqual(['L'])
+  })
+
+  it('follows the fit preference until the shopper picks a size', async () => {
+    const user = userEvent.setup()
+    customer()
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Recommended: Size M' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'True to fit' })).toBeChecked()
+    expect(screen.getByText('175 cm · 70 kg · 96 cm chest')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Fit preference' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Baggy' }))
+    expect(screen.getByRole('heading', { name: 'Recommended: Size L' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^L\s?\(recommended\)$/ })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: 'S' }))
+    await user.click(screen.getByRole('radio', { name: 'Snug' }))
+    expect(screen.getByRole('radio', { name: 'S' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Recommended: Size M' })).toBeInTheDocument()
+  })
+
+  it('moves between the fit preferences with the arrow keys', async () => {
+    const user = userEvent.setup()
+    customer()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Recommended: Size M' })
+    screen.getByRole('radio', { name: 'True to fit' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('radio', { name: 'Baggy' })).toBeChecked()
+  })
+
+  it('shows the match badge, the region rows and the edit link', async () => {
+    customer()
+    renderPage()
+    expect(await screen.findByText('100% match')).toBeInTheDocument()
+    expect(screen.getByText('How size M fits you')).toBeInTheDocument()
+    expect(screen.getByText('Chest: 104 cm, ideal')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit measurements' })).toHaveAttribute('href', '/profile/measurements')
+  })
+
+  it('compares waist, hips and inseam of trousers, and skips the inseam when the size has none', async () => {
+    customer()
+    const pants = (inseamCm: number | null): SizeMeasurement => ({ id: 'P', category: 'Pants', size: 'M', ...none, waistWidthCm: 40, hipWidthCm: 50, inseamCm, isActive: true, createdAt: '', updatedAt: '' })
+    profileMock.mockResolvedValue({ ...body, chestCm: null, waistCm: 74, hipsCm: 92, inseamCm: 76 } as BodyProfile)
+    fetchMock.mockResolvedValue(piece({ category: 'Pants', colors: [{ name: 'Black', hex: '#111111' }], variants: [variant('v-M', 'Black', 'M', 1500, 10)] }))
+    measurementsMock.mockResolvedValue([pants(77)])
+    const { unmount } = renderPage()
+    expect(await screen.findByText('Waist: 80 cm, ideal')).toBeInTheDocument()
+    expect(screen.getByText('Hips: 100 cm, ideal')).toBeInTheDocument()
+    expect(screen.getByText('Inseam: 77 cm, ideal')).toBeInTheDocument()
+    expect(screen.getByText('175 cm · 70 kg · 74 cm waist')).toBeInTheDocument()
+    unmount()
+
+    measurementsMock.mockResolvedValue([pants(null)])
+    renderPage()
+    expect(await screen.findByText('Waist: 80 cm, ideal')).toBeInTheDocument()
+    expect(screen.queryByText(/^Inseam:/)).toBeNull()
   })
 })

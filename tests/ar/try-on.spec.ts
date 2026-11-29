@@ -28,6 +28,18 @@ test.describe('AR try-on', () => {
     expect(await noPageScroll(page)).toBe(true)
   })
 
+  test('recommends a size and warns when the chosen size may be too tight', async ({ page }) => {
+    await start(page)
+    await page.goto('/shop/linen-shirt/try-on')
+    await expect(page.getByText('Recommended for your measurements: M')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText(/may be too/)).toHaveCount(0)
+
+    await page.getByRole('radio', { name: 'S', exact: true }).check({ force: true })
+    await expect(page.getByText('Size S may be too tight at the shoulders (shoulders -2.0 cm). Try M, the size recommended for you.')).toBeVisible()
+    await page.getByRole('radio', { name: 'M', exact: true }).check({ force: true })
+    await expect(page.getByText(/may be too/)).toHaveCount(0)
+  })
+
   test('asks for consent, then shows the camera and turns it off', async ({ page }) => {
     await stubCamera(page, 'live')
     await start(page)

@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { choiceOf, LOW_STOCK, optionSoldOut, sizesFor, type Product } from '../../data/products'
+import { useBodyMeasurements } from '../../hooks/useBodyMeasurements'
+import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { useSizeGuide } from '../../hooks/useSizeGuide'
+import type { ProductVariant } from '../../service/fetchProductList'
+import { compareFit, fitWarning, recommendSize, type FitPreference } from '../../utils/arFit'
 import { canTryOn } from '../../utils/arGarment'
 import { formatPeso } from '../../utils/format'
 import { BagIcon, CameraIcon, CartIcon, MinusIcon, PaletteIcon, PlusIcon, RulerIcon, StarIcon } from '../form/icons'
 import { Tooltip } from '../ui/Tooltip'
 import { SizeGuideModal } from './SizeGuideModal'
+import { FIT_HEADING_ID, FIT_WARNING_ID, SizeFitCard, SizeFitCardSkeleton } from './SizeFitCard'
 import { PRODUCT_ACTIONS, PRODUCT_DETAILS, PRODUCT_PANEL } from './ProductSkeleton'
 import { KRAL_PRIMARY, KRAL_SECONDARY } from './shopControls'
 import { KRAL_OPTION, type Choice } from './SpecSheet'
@@ -33,17 +40,36 @@ const LEGEND_ICON = 'mr-2 -mt-0.5 inline align-middle'
 const SLOT = 'flex [&>span]:w-full [&>span>button]:w-full'
 // Roughly three lines of the panel; longer copy is clamped behind "View more".
 const DESCRIPTION_PREVIEW = 200
+const NO_VARIANTS: ProductVariant[] = []
+const ADVICE_ID = 'product-size-advice'
+const ADVICE_TEXT = 'font-kral-mono mt-2 text-base text-kral-fg'
+const ADVICE_LINK =
+  'kral-focus font-kral-mono mt-2 block min-h-11 py-2.5 text-base text-kral-fg underline decoration-1 underline-offset-4 hover:decoration-kral-red-ink'
 const ACTION = 'w-full whitespace-normal! px-3 text-center'
 
 export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }: ProductPurchasePanelProps) {
   const { name, salePrice } = product
   const sizes = sizesFor(product)
   const [color, setColor] = useState(product.colors.length === 1 ? product.colors[0].name : '')
-  const [size, setSize] = useState('')
-  // Once size and colour are chosen, stock and price are those of that variant.
-  const { variant, stock, price: unit } = choiceOf(product, size, color)
+  const [picked, setPicked] = useState('')
+  const [pref, setPref] = useState<FitPreference>('true')
+  const { pathname, search } = useLocation()
+  const user = useCurrentUser()
+  // The size advice is for customers; staff have no body measurements.
+  const customer = user?.role === 'customer'
+  const measurements = useBodyMeasurements(customer)
+  const guide = useSizeGuide(product.category, product.variants ?? NO_VARIANTS, customer)
+  const comparable = useMemo(() => guide.guide.rows.filter((r) => r.source !== 'none'), [guide.guide])
+  const entered = measurements.entered
+  // A size with none left in any colour is never the recommendation.
+  const recommended = entered ? recommendSize(entered, comparable.filter((r) => !optionSoldOut(product, 'size', r.size)), pref) : null
   // Once one of size and colour is picked, the other's options that have none left in that pair cannot be chosen.
   const pairSoldOut = (s: string, c: string) => !!product.variants && !!s && !!c && choiceOf(product, s, c).stock === 0
+  // A customer's recommended size is selected until they pick one themselves; it follows the fit preference.
+  const fitted = customer && recommended && sizes.includes(recommended) && !optionSoldOut(product, 'size', recommended) && !pairSoldOut(recommended, color)
+  const size = picked || (fitted ? recommended : '')
+  // Once size and colour are chosen, stock and price are those of that variant.
+  const { variant, stock, price: unit } = choiceOf(product, size, color)
   const left = stock - inCart(variant?.id)
   const soldOut = left <= 0
   const [wanted, setWanted] = useState(1)
@@ -54,6 +80,10 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
   const descRef = useRef<HTMLParagraphElement>(null)
   // Below lg the clamp can cut short copy too, so View more also appears when the text is really cut off.
   const [clipped, setClipped] = useState(false)
+  const chosen = comparable.find((r) => r.size === (size || recommended))
+  const fit = entered && chosen ? compareFit(entered, chosen.values) : null
+  const noMatch = !!entered && comparable.length > 0 && comparable.every((r) => compareFit(entered, r.values).overall === 'too-tight')
+  const warning = size && !noMatch && fit ? fitWarning(fit) : null
   const sizeGroup = useRef<HTMLFieldSetElement>(null)
   const colorGroup = useRef<HTMLFieldSetElement>(null)
   // Adding to the cart can lower what is left below the chosen quantity.
@@ -82,6 +112,67 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
     }
     act({ size, color, qty, variantId: variant!.id })
   }
+
+  function adviceFor() {
+    if (!user || measurements.status === 'expired') {
+      return (
+        <Link to={`/login?next=${encodeURIComponent(pathname + search)}`} className={ADVICE_LINK}>
+          Sign in to get a size recommendation for your measurements.
+        </Link>
+      )
+    }
+    if (!customer) return null
+    if (measurements.status === 'loading' || guide.loading) {
+      return <SizeFitCardSkeleton rows={/^pants$/i.test(product.category) ? 3 : 2} />
+    }
+    if (measurements.status === 'error') {
+      return (
+        <>
+          <p className={ADVICE_TEXT}>Your measurements did not load, so we can&apos;t recommend a size. Check your connection, then try again.</p>
+          <button type="button" onClick={measurements.retry} className={`${KRAL_SECONDARY} mt-2 w-fit`}>
+            Try again
+          </button>
+        </>
+      )
+    }
+    if (!entered || (entered.chest === undefined && entered.waist === undefined)) {
+      return (
+        <>
+          <p className={ADVICE_TEXT}>Add your measurements to get a size recommendation.</p>
+          <Link to="/profile/measurements" className={`${KRAL_SECONDARY} mt-2 w-fit`}>
+            Add measurements
+          </Link>
+        </>
+      )
+    }
+    if (guide.failed) {
+      return (
+        <>
+          <p className={ADVICE_TEXT}>The size measurements did not load, so we can&apos;t recommend a size. Check your connection, then try again.</p>
+          <button type="button" onClick={guide.retry} className={`${KRAL_SECONDARY} mt-2 w-fit`}>
+            Try again
+          </button>
+        </>
+      )
+    }
+    if (comparable.length === 0) {
+      return <p className={ADVICE_TEXT}>We can&apos;t recommend a size for this piece yet: its sizes have no measurements to compare with yours.</p>
+    }
+    return (
+      <SizeFitCard
+        recommended={recommended}
+        selected={size || undefined}
+        fit={fit}
+        warning={warning}
+        noMatch={noMatch}
+        entered={entered}
+        pref={pref}
+        onPref={setPref}
+      />
+    )
+  }
+  const advice = adviceFor()
+  const card = advice?.type === SizeFitCard
 
   const addButton = (
     <button
@@ -234,12 +325,18 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
         )}
       </fieldset>
 
-      <fieldset ref={sizeGroup} hidden={sizes.length === 0} data-tour="product-options" aria-describedby={error === SIZE_ERROR ? 'product-error' : undefined}>
+      <fieldset ref={sizeGroup} className="relative" hidden={sizes.length === 0} data-tour="product-options" aria-describedby={[error === SIZE_ERROR && 'product-error', card ? FIT_HEADING_ID : advice && ADVICE_ID, card && warning && FIT_WARNING_ID].filter(Boolean).join(' ') || undefined}>
         <legend className={FIELDSET_LEGEND}>
           <RulerIcon size={16} className={LEGEND_ICON} />
-          Size{size ? <span className={MUTED}>: {size}</span> : <span className={MUTED}> (required)</span>}
+          Size{size ? <span className={MUTED}>: {size}</span> : <span className={`${MUTED} max-[24rem]:sr-only`}> (required)</span>}
         </legend>
-        <div className="clear-both flex flex-wrap gap-2 pt-3 max-lg:grid max-lg:grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))]">
+        {product.variants && product.variants.length > 0 && (
+          <button type="button" aria-haspopup="dialog" onClick={() => setGuideOpen(true)} className={`${LINK} absolute top-[-0.625rem] right-0`}>
+            <RulerIcon size={16} />
+            Size guide
+          </button>
+        )}
+        <div className="clear-both grid grid-cols-5 gap-2 pt-3">
           {sizes.map((s) => {
             const out = optionSoldOut(product, 'size', s) || pairSoldOut(s, color)
             return (
@@ -251,13 +348,19 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
                   checked={size === s}
                   disabled={out}
                   onChange={() => {
-                    setSize(s)
+                    setPicked(s)
                     setError('')
                   }}
                   className="peer sr-only"
                 />
-                <span data-checked={size === s} className={`${KRAL_OPTION} min-w-11 tabular-nums`}>
+                <span data-checked={size === s} className={`${KRAL_OPTION} px-1! tabular-nums`}>
                   {s}
+                  {s === recommended && (
+                    <>
+                      <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-1.5 bg-current" />
+                      <span className="sr-only"> (recommended)</span>
+                    </>
+                  )}
                   {out && ' '}{out && <span className="sr-only">(sold out)</span>}
                 </span>
               </label>
@@ -269,17 +372,9 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
             {error}
           </p>
         )}
+        {advice && (card ? advice : <div id={ADVICE_ID}>{advice}</div>)}
         {product.variants && product.variants.length > 0 && (
           <>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setGuideOpen(true)}
-              className={`${LINK} mt-1`}
-            >
-              <RulerIcon size={16} />
-              Size guide
-            </button>
             <SizeGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} category={product.category} variants={product.variants} selected={size} />
           </>
         )}

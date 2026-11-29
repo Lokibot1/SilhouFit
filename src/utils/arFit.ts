@@ -5,7 +5,7 @@ import type { MeasurementKey } from '../service/fetchProductList'
 // garment is smaller than the body. A garment's widths are flat (pit to pit), so a girth is twice its width.
 
 export type FitLevel = 'too-tight' | 'fitted' | 'regular' | 'loose' | 'oversized'
-export type FitRegion = 'chest' | 'waist' | 'shoulders' | 'sleeve'
+export type FitRegion = 'chest' | 'waist' | 'shoulders' | 'sleeve' | 'hips' | 'inseam'
 export interface RegionFit {
   easeCm: number
   level: FitLevel
@@ -19,7 +19,7 @@ export interface Fit {
 /** A garment's measurements; a missing or null one is skipped. */
 export type GarmentValues = Partial<Record<MeasurementKey, number | null>>
 
-const LEVELS: FitLevel[] = ['too-tight', 'fitted', 'regular', 'loose', 'oversized']
+export const LEVELS: FitLevel[] = ['too-tight', 'fitted', 'regular', 'loose', 'oversized']
 
 // Per region: which body and garment measurement are compared, how many body cm one garment cm stands for, and the ease (cm) below which
 // a fit is too tight, fitted, regular and loose; at or above the last it is oversized. These are first guesses, to tune.
@@ -28,13 +28,22 @@ const REGIONS: Record<FitRegion, { body: keyof Entered; garment: MeasurementKey;
   waist: { body: 'waist', garment: 'waistWidthCm', factor: 2, limits: [0, 6, 14, 22] },
   shoulders: { body: 'shoulders', garment: 'shoulderWidthCm', factor: 1, limits: [-1, 2, 5, 8] },
   sleeve: { body: 'sleeve', garment: 'sleeveLengthCm', factor: 1, limits: [-2, 2, 5, 9] },
+  hips: { body: 'hips', garment: 'hipWidthCm', factor: 2, limits: [0, 6, 14, 22] },
+  // Never too tight: a short leg is a style, so the inseam never blocks a recommendation.
+  inseam: { body: 'inseam', garment: 'inseamCm', factor: 1, limits: [-Infinity, -2, 2, 6] },
 }
 
-/** A garment sleeve shorter than this share of the arm is a short sleeve: it covers part of the arm, so it is not compared with the whole arm. */
+/** A garment sleeve or inseam shorter than this share of the arm or leg is a short sleeve or a short (Shorts): it covers part of the limb, so it is not compared with the whole. */
 const MIN_SLEEVE_SHARE = 0.6
 
-/** The chest ease a recommended size aims for: the middle of "regular". */
-const TARGET_CHEST_EASE = 8
+export type FitPreference = 'snug' | 'true' | 'baggy'
+
+/** The chest, waist and hips ease (cm) a preference aims for; "true to fit" is the middle of "regular". */
+const GIRTH_EASE: Record<FitPreference, number> = { snug: 3, true: 8, baggy: 18 }
+const GIRTH_REGIONS: FitRegion[] = ['chest', 'waist', 'hips']
+const targetEase = (region: FitRegion, pref: FitPreference) => (GIRTH_REGIONS.includes(region) ? GIRTH_EASE[pref] : region === 'inseam' ? 0 : 3.5)
+/** The ease range over which a region's score falls from 1 to 0; the inseam has no lower limit, so it gets a fixed one. */
+const spanOf = (region: FitRegion) => (region === 'inseam' ? 8 : REGIONS[region].limits[3] - REGIONS[region].limits[0])
 
 const levelOf = (easeCm: number, limits: number[]): FitLevel => {
   const below = limits.findIndex((limit) => easeCm < limit)
@@ -48,7 +57,7 @@ export function compareFit(body: Entered, garment: GarmentValues): Fit {
     const bodyCm = body[spec.body]
     const garmentCm = garment[spec.garment]
     if (bodyCm === undefined || garmentCm === null || garmentCm === undefined) continue
-    if (region === 'sleeve' && garmentCm < bodyCm * MIN_SLEEVE_SHARE) continue
+    if ((region === 'sleeve' || region === 'inseam') && garmentCm < bodyCm * MIN_SLEEVE_SHARE) continue
     const easeCm = round1(garmentCm * spec.factor - bodyCm)
     regions[region] = { easeCm, level: levelOf(easeCm, spec.limits) }
   }
@@ -58,18 +67,47 @@ export function compareFit(body: Entered, garment: GarmentValues): Fit {
 }
 
 /**
- * The size to select first: of the sizes that are not too tight, the one whose chest ease is closest to a regular fit. Pass sizes smallest
+ * The size to select first: of the sizes that are not too tight, the one whose chest ease is closest to the preferred fit (true to fit by default). Pass sizes smallest
  * first (as `buildSizeGuide` does); the smaller wins a tie.
- * Null without a chest measurement, or when every size is too tight.
+ * A size row with no chest (Pants) is ranked by its waist ease instead, with the same target. Null when nothing can be compared, or when every
+ * size is too tight.
  */
-export function recommendSize(body: Entered, sizes: { size: string; values: GarmentValues }[]): string | null {
+export function recommendSize(body: Entered, sizes: { size: string; values: GarmentValues }[], pref: FitPreference = 'true'): string | null {
   let best: { size: string; distance: number } | null = null
   for (const { size, values } of sizes) {
     const fit = compareFit(body, values)
-    const chest = fit.regions.chest
-    if (!chest || fit.overall === 'too-tight') continue
-    const distance = Math.abs(chest.easeCm - TARGET_CHEST_EASE)
+    const girth = fit.regions.chest ?? fit.regions.waist
+    if (!girth || fit.overall === 'too-tight') continue
+    const distance = Math.abs(girth.easeCm - GIRTH_EASE[pref])
     if (!best || distance < best.distance) best = { size, distance }
   }
   return best?.size ?? null
+}
+
+/** How well a size matches the preferred fit, 0 to 100: each region scores by how near its ease is to the target, a too-tight one 0. Null when nothing was compared. */
+export function fitMatch(fit: Fit, pref: FitPreference = 'true'): number | null {
+  const found = Object.entries(fit.regions) as [FitRegion, RegionFit][]
+  if (found.length === 0) return null
+  const scores = found.map(([region, r]) =>
+    r.level === 'too-tight' ? 0 : Math.min(1, Math.max(0, 1 - Math.abs(r.easeCm - targetEase(region, pref)) / spanOf(region))),
+  )
+  return Math.round((100 * scores.reduce((a, b) => a + b, 0)) / scores.length)
+}
+
+export interface FitWarning {
+  kind: 'tight' | 'large'
+  /** The regions too tight (tight), or the one that decides the size is too large (large). */
+  regions: FitRegion[]
+  /** The ease of the first region, in cm. */
+  easeCm: number
+}
+
+/** A warning for the size being tried: too tight (and where), or too large. Loose is a style, not a warning. Null when it fits. */
+export function fitWarning(fit: Fit): FitWarning | null {
+  const regions = Object.keys(fit.regions) as FitRegion[]
+  const tight = regions.filter((region) => fit.regions[region]?.level === 'too-tight')
+  if (tight.length > 0) return { kind: 'tight', regions: tight, easeCm: fit.regions[tight[0]]!.easeCm }
+  if (fit.overall !== 'oversized') return null
+  const decider = fit.regions.chest ? 'chest' : regions[0]
+  return { kind: 'large', regions: [decider], easeCm: fit.regions[decider]!.easeCm }
 }
