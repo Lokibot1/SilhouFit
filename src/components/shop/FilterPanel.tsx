@@ -49,7 +49,7 @@ const CHECK_ROW = 'font-kral-mono flex min-h-11 cursor-pointer items-center gap-
 // Square box; the tick is an ::after drawn in the page colour on the filled box.
 const CHECK_BOX =
   "kral-focus relative size-6 shrink-0 cursor-pointer appearance-none rounded-none border border-kral-fg bg-transparent checked:bg-kral-fg after:absolute after:top-1/2 after:left-1/2 after:h-3 after:w-1.5 after:-translate-x-1/2 after:-translate-y-[60%] after:rotate-45 after:border-r-2 after:border-b-2 after:border-kral-bg after:opacity-0 after:content-[''] checked:after:opacity-100"
-const PRICE_FIELD = `${KRAL_INPUT} text-right tabular-nums`
+const PRICE_FIELD = `${KRAL_INPUT} min-field text-right tabular-nums`
 
 export function FilterPanel({ open, onClose, filters, category, categories, fit, onApply }: FilterPanelProps) {
   const [draft, setDraft] = useState(() => toDraft(filters, category))
@@ -92,7 +92,7 @@ export function FilterPanel({ open, onClose, filters, category, categories, fit,
       tone="kral"
       footer={
         <div className="flex gap-3">
-          <button type="button" onClick={() => setDraft(EMPTY)} className={`${KRAL_SECONDARY} flex-1`}>
+          <button type="button" onClick={() => setDraft(EMPTY)} className={`${KRAL_SECONDARY} min-btn flex-1`}>
             Reset
           </button>
           <button type="button" onClick={apply} disabled={invalidRange} className={`${KRAL_PRIMARY} flex-1`}>
@@ -112,7 +112,7 @@ export function FilterPanel({ open, onClose, filters, category, categories, fit,
                 type="button"
                 aria-pressed={draft.category === c}
                 onClick={() => setDraft({ ...draft, category: c })}
-                className={`${KRAL_CHIP} min-w-11 gap-1.5 px-3`}
+                className={`${KRAL_CHIP} min-option min-w-11 gap-1.5 px-3`}
               >
                 <CategoryLabel name={c === 'all' ? 'All' : c} count={categoryCount(facets?.categories ?? null, c)} />
               </button>
@@ -129,7 +129,7 @@ export function FilterPanel({ open, onClose, filters, category, categories, fit,
                 type="button"
                 aria-pressed={draft.gender === g.value}
                 onClick={() => setDraft({ ...draft, gender: draft.gender === g.value ? '' : g.value })}
-                className={`${KRAL_CHIP} px-3`}
+                className={`${KRAL_CHIP} min-option px-3`}
               >
                 {g.label}
               </button>
@@ -150,7 +150,7 @@ export function FilterPanel({ open, onClose, filters, category, categories, fit,
                 type="button"
                 aria-pressed={draft.sizes.includes(s)}
                 onClick={() => setDraft({ ...draft, sizes: draft.sizes.includes(s) ? draft.sizes.filter((x) => x !== s) : [...draft.sizes, s] })}
-                className={`${KRAL_CHIP} min-w-11 px-3`}
+                className={`${KRAL_CHIP} min-option min-w-11 px-3`}
               >
                 {s}
               </button>
@@ -217,7 +217,7 @@ export function FilterPanel({ open, onClose, filters, category, categories, fit,
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setDraft({ ...draft, colors: selected ? draft.colors.filter((x) => !sameColour(x, c.name)) : [...draft.colors, c.name] })}
-                    className={`${KRAL_CHIP} gap-2 px-3`}
+                    className={`${KRAL_CHIP} min-option gap-2 px-3`}
                   >
                     <span aria-hidden="true" className="size-4 shrink-0 border border-kral-muted" style={c.hex ? { backgroundColor: c.hex } : undefined} />
                     {c.name}

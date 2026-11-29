@@ -275,7 +275,7 @@ export function SearchSelect({
         aria-labelledby={`${id}-label ${id}-value`}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`${kral ? 'kral-focus font-kral-mono rounded-none border border-kral-fg bg-transparent hover:bg-kral-fg/10 aria-expanded:bg-kral-fg/10 disabled:text-kral-muted' : 'skeuo font-ui rounded-xl'} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-base disabled:cursor-not-allowed disabled:opacity-100! ${
+        className={`${kral ? 'kral-focus font-kral-mono rounded-kral border border-kral-fg bg-transparent hover:bg-kral-fg/10 aria-expanded:bg-kral-fg/10 disabled:text-kral-muted' : 'skeuo font-ui rounded-xl'} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left text-base disabled:cursor-not-allowed disabled:opacity-100! ${
           error ? (kral ? 'border-kral-red-ink!' : 'outline outline-2 outline-danger') : ''
         }`}
       >

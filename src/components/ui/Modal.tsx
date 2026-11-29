@@ -202,7 +202,7 @@ function ModalView({ title, titleClassName = '', icon, variant, tone, compact, f
         animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
         exit={hidden}
         transition={transition}
-        className={`${kral ? 'rounded-none! border border-kral-rule bg-kral-bg' : 'glass-card glass-elevated glass-dense'} relative flex w-full flex-col outline-none ${
+        className={`${kral ? 'rounded-kral! border border-kral-rule bg-kral-bg' : 'glass-card glass-elevated glass-dense'} relative flex w-full flex-col outline-none ${
           sheet
             ? drawer
               ? 'h-full max-w-[min(28rem,85vw)] rounded-r-xl'

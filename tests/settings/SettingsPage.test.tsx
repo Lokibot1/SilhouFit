@@ -21,6 +21,7 @@ beforeAll(() => {
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.classList.remove('dark')
+  delete document.documentElement.dataset.uiTheme
   act(() => setSession({ name: 'Anne Santos', email: 'anne@example.com' }))
   vi.mocked(hasPasswordLogin).mockResolvedValue(true)
 })
@@ -77,6 +78,43 @@ describe('SettingsPage', () => {
     expect(localStorage.getItem('silhoufit-theme')).toBe('dark')
     await userEvent.click(screen.getByRole('tab', { name: 'Light' }))
     expect(document.documentElement).not.toHaveClass('dark')
+  })
+
+  it('shows the role default in the Style tabs and saves a choice on this device', async () => {
+    renderPage()
+    expect(await screen.findByRole('tab', { name: 'KRAL', selected: true })).toBeInTheDocument()
+    expect(screen.getByText('Saved on this device.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Professional' }))
+    expect(document.documentElement).toHaveAttribute('data-ui-theme', 'professional')
+    expect(localStorage.getItem('silhoufit-ui-theme')).toBe('{"customer":"professional"}')
+    expect(await screen.findByText('Professional style applied')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'KRAL' }))
+    expect(document.documentElement).not.toHaveAttribute('data-ui-theme')
+  })
+
+  it('defaults staff to Professional', async () => {
+    act(() => setSession({ name: 'Ada', email: 'ada@example.com', role: 'staff' }))
+    render(
+      <MemoryRouter initialEntries={['/staff/settings']}>
+        <ThemeProvider>
+          <ToastProvider>
+            <Routes>
+              <Route path="/staff/settings" element={<SettingsPage />} />
+            </Routes>
+          </ToastProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('tab', { name: 'Professional', selected: true })).toBeInTheDocument()
+    expect(document.documentElement).toHaveAttribute('data-ui-theme', 'professional')
+  })
+
+  it('keeps the meta description within 150 to 160 characters', async () => {
+    renderPage()
+    await screen.findByRole('switch', { name: 'Pop-up alerts' })
+    const length = document.querySelector('meta[name="description"]')?.getAttribute('content')?.length ?? 0
+    expect(length).toBeGreaterThanOrEqual(150)
+    expect(length).toBeLessThanOrEqual(160)
   })
 
   it('opens the password sheet for an account with a password', async () => {

@@ -7,7 +7,7 @@ import { PriceSummary } from '../../components/checkout/PriceSummary'
 import { CountrySelect } from '../../components/form/CountrySelect'
 import { FloatingField } from '../../components/form/FloatingField'
 import { AlertIcon, BagIcon, CheckIcon, MapPinIcon, NoteIcon, ReceiptIcon, SpinnerIcon, StoreIcon } from '../../components/form/icons'
-import { KRAL_INPUT, KRAL_PRIMARY, KRAL_SECONDARY } from '../../components/shop/shopControls'
+import { KRAL_CONFIRM, KRAL_INPUT, KRAL_PRIMARY, KRAL_SECONDARY } from '../../components/shop/shopControls'
 import { IconEditButton } from '../../components/ui/IconEditButton'
 import { Modal } from '../../components/ui/Modal'
 import { SampleDataBadge } from '../../components/ui/SampleDataBadge'
@@ -937,7 +937,7 @@ function CheckoutForm({ items, user, fromCart, notices }: CheckoutFormProps) {
               }
             }}
             className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--cookie-banner-h,0px)] max-lg:mb-0 max-lg:z-40 max-lg:border-t max-lg:border-kral-rule max-lg:bg-kral-bg max-lg:pr-[max(1rem,env(safe-area-inset-right))] max-lg:pl-[max(1rem,env(safe-area-inset-left))] max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <button type="submit" data-tour="checkout-place" disabled={pending || quoteLoading || !!quoteError} className={`${KRAL_PRIMARY} w-full`}>
+            <button type="submit" data-tour="checkout-place" disabled={pending || quoteLoading || !!quoteError} className={`${KRAL_CONFIRM} w-full`}>
               {pending ? (
                 <>
                   <SpinnerIcon />

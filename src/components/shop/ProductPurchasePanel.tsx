@@ -13,7 +13,7 @@ import { Tooltip } from '../ui/Tooltip'
 import { SizeGuideModal } from './SizeGuideModal'
 import { FIT_HEADING_ID, FIT_WARNING_ID, SizeFitCard, SizeFitCardSkeleton } from './SizeFitCard'
 import { PRODUCT_ACTIONS, PRODUCT_DETAILS, PRODUCT_PANEL } from './ProductSkeleton'
-import { KRAL_PRIMARY, KRAL_SECONDARY } from './shopControls'
+import { KRAL_CONFIRM, KRAL_SECONDARY } from './shopControls'
 import { KRAL_OPTION, type Choice } from './SpecSheet'
 
 interface ProductPurchasePanelProps {
@@ -195,7 +195,7 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
       aria-disabled={soldOut}
       aria-label={soldOut ? 'Buy now, sold out' : undefined}
       onClick={() => submit(onBuy)}
-      className={`${KRAL_PRIMARY} ${ACTION}`}
+      className={`${KRAL_CONFIRM} ${ACTION}`}
     >
       <BagIcon size={16} />
       Buy now

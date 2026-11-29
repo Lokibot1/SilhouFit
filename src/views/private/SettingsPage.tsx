@@ -17,15 +17,21 @@ import { useMetaDescription } from '../../hooks/useMetaDescription'
 import { hasPasswordLogin } from '../../service/changePassword'
 import { peekLoginNotice } from '../../service/loginNotice'
 import { popupsOn, setNotificationPref, soundOn, type NotificationPref } from '../../service/notificationPrefs'
+import type { UiTheme } from '../../service/uiTheme'
 import { isStaffRole } from '../../utils/staffRole'
 
 const META_DESCRIPTION =
-  'Choose light, dark or system theme, turn notification pop-ups and sounds on or off for this device, and change the password you use to sign in to SilhouFit.'
+  'Choose light, dark or system theme and the KRAL or Professional style, turn notification pop-ups and sounds on or off, and change your SilhouFit password.'
 
 const THEMES = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'system', label: 'System' },
+] as const
+
+const STYLES = [
+  { value: 'kral', label: 'KRAL' },
+  { value: 'professional', label: 'Professional' },
 ] as const
 
 function Section({ kral, title, children }: { kral: boolean; title: string; children: ReactNode }) {
@@ -51,7 +57,7 @@ export function SettingsPage({ tone }: { tone?: 'kral' }) {
   const { pathname } = useLocation()
   const user = useCurrentUser()
   const toast = useToast()
-  const { preference, setPreference } = useTheme()
+  const { preference, setPreference, uiTheme, setUiTheme } = useTheme()
   const headingRef = useRef<HTMLHeadingElement>(null)
   // Signed in when the page opened: losing the session later (Sign out in the navbar) ends at the login page.
   const [hadUser] = useState(user !== null)
@@ -84,6 +90,11 @@ export function SettingsPage({ tone }: { tone?: 'kral' }) {
     toast.show({ kind: 'success', message: `${label} turned ${next ? 'on' : 'off'}` })
   }
 
+  function chooseStyle(next: UiTheme) {
+    setUiTheme(next)
+    toast.show({ kind: 'success', message: `${STYLES.find((style) => style.value === next)?.label} style applied` })
+  }
+
   const text = kral ? 'font-kral-mono text-kral-fg' : 'text-fg'
   const muted = kral ? KRAL_BODY : 'text-base leading-relaxed text-fg-muted'
 
@@ -94,6 +105,10 @@ export function SettingsPage({ tone }: { tone?: 'kral' }) {
           <SegmentedTabs label="Theme" name="theme" options={THEMES} value={preference} onChange={setPreference} />
         </div>
         <p className={muted}>System follows your device, and changes when it does.</p>
+        <div>
+          <SegmentedTabs label="Style" name="ui-theme" options={STYLES} value={uiTheme} onChange={chooseStyle} />
+        </div>
+        <p className={muted}>Saved on this device.</p>
       </Section>
       <Section kral={kral} title="Notifications on this device">
         {ALERTS.map(({ key, label, help }) => (

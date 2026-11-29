@@ -41,7 +41,7 @@ export function FilterChips({ filters, onClear, onClearAll }: { filters: Product
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <ul aria-label="Active filters" className="contents">
         {chips.map((chip) => (
-          <li key={`${chip.kind}:${chip.text}`} className="font-kral-mono flex min-h-11 max-w-full items-center gap-1 border border-kral-fg bg-kral-fg pl-3 text-base text-kral-bg uppercase md:text-xs md:tracking-[0.08em]">
+          <li key={`${chip.kind}:${chip.text}`} className="min-active font-kral-mono flex min-h-11 max-w-full items-center gap-1 border border-kral-fg bg-kral-fg pl-3 text-base text-kral-bg uppercase md:text-xs md:tracking-[0.08em]">
             <span title={chip.text} className="min-w-0 truncate tabular-nums">
               {chip.text}
             </span>
@@ -59,7 +59,7 @@ export function FilterChips({ filters, onClear, onClearAll }: { filters: Product
           </li>
         ))}
       </ul>
-      <button type="button" onClick={onClearAll} className={KRAL_SECONDARY}>
+      <button type="button" onClick={onClearAll} className={`${KRAL_SECONDARY} min-btn`}>
         Clear all
       </button>
     </div>

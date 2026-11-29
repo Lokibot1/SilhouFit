@@ -100,7 +100,7 @@ export function StaffNav({ area, collapsed = false, onNavigate, scrolls = true }
                 to={item.to}
                 end
                 onClick={onNavigate}
-                className={({ isActive }) => `${row} ${isActive ? 'bg-kral-red text-kral-paper' : 'text-fg hover:bg-fg/10'}`}
+                className={({ isActive }) => `${row} ${isActive ? 'bg-kral-nav text-kral-on-nav' : 'text-fg hover:bg-fg/10'}`}
               >
                 {content}
               </NavLink>

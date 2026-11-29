@@ -4,13 +4,13 @@ import { LOW_STOCK, productImages, type Product } from '../../data/products'
 import { BagIcon, CartIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, HeartIcon, StarIcon } from '../form/icons'
 import { formatPeso } from '../../utils/format'
 import { SilhouetteMark } from '../landing/SilhouetteMark'
-import { KRAL_PRIMARY, KRAL_SECONDARY, SHOP_PRIMARY, SHOP_SECONDARY } from './shopControls'
+import { KRAL_CONFIRM, KRAL_SECONDARY, SHOP_PRIMARY, SHOP_SECONDARY } from './shopControls'
 
 // flex-auto: each button is as wide as its label needs, then they share what is left, so "Add to cart" never wraps.
 const BUY_BUTTON = `${SHOP_PRIMARY} min-w-0 flex-auto whitespace-nowrap max-sm:px-2 max-sm:text-xs`
 const ADD_BUTTON = `${SHOP_SECONDARY} min-w-0 flex-auto whitespace-nowrap max-sm:px-2 max-sm:text-xs`
 // KRAL: no tracking on phones, where 16px mono caps must fit a half-width card.
-const KRAL_BUY = `${KRAL_PRIMARY} min-w-0 flex-auto px-2 max-md:tracking-normal`
+const KRAL_BUY = `${KRAL_CONFIRM} min-w-0 flex-auto px-2 max-md:tracking-normal`
 const KRAL_ADD = `${KRAL_SECONDARY} min-w-0 flex-auto px-2 max-md:tracking-normal`
 
 // Controls fade in on hover or keyboard focus; touch screens have no hover, so they stay visible there.

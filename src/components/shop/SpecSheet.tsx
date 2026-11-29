@@ -5,7 +5,7 @@ import { DURATION, EASE_OUT } from '../../motion/tokens'
 import { formatPeso } from '../../utils/format'
 import { BagIcon, CartIcon, FilterIcon, HashIcon, MinusIcon, PaletteIcon, PlusIcon, RulerIcon } from '../form/icons'
 import { Modal } from '../ui/Modal'
-import { KRAL_PRIMARY, KRAL_SECONDARY, SHOP_PRIMARY, SHOP_SECONDARY } from './shopControls'
+import { KRAL_CONFIRM, KRAL_PRIMARY, KRAL_SECONDARY, SHOP_PRIMARY, SHOP_SECONDARY } from './shopControls'
 
 export interface Choice {
   size: string
@@ -37,7 +37,7 @@ const LEGEND = 'font-ui text-xs font-semibold tracking-[0.12em] text-fg uppercas
 const LEGEND_ICON = 'mr-2 -mt-0.5 inline align-middle'
 export const KRAL_LEGEND = 'font-kral-mono text-xs font-medium tracking-[0.08em] text-kral-fg uppercase'
 export const KRAL_OPTION =
-  'kral-focus font-kral-mono flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-none border border-kral-muted px-3 text-base font-medium text-kral-fg uppercase transition-colors duration-150 ease-out hover:border-kral-fg hover:bg-kral-fg/10 data-[checked=true]:border-kral-fg data-[checked=true]:bg-kral-fg data-[checked=true]:text-kral-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-kral-red-ink peer-disabled:cursor-not-allowed peer-disabled:border-dashed peer-disabled:border-kral-rule peer-disabled:text-kral-muted peer-disabled:line-through peer-disabled:hover:border-kral-rule peer-disabled:hover:bg-transparent motion-reduce:transition-none md:text-xs md:tracking-[0.08em]'
+  'kral-focus font-kral-mono flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-kral border border-kral-muted px-3 text-base font-medium text-kral-fg uppercase transition-colors duration-150 ease-out hover:border-kral-fg hover:bg-kral-fg/10 data-[checked=true]:border-kral-fg data-[checked=true]:bg-kral-fg data-[checked=true]:text-kral-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-kral-red-ink peer-disabled:cursor-not-allowed peer-disabled:border-dashed peer-disabled:border-kral-rule peer-disabled:text-kral-muted peer-disabled:line-through peer-disabled:hover:border-kral-rule peer-disabled:hover:bg-transparent motion-reduce:transition-none md:text-xs md:tracking-[0.08em]'
 export const OPTION_BASE =
   'skeuo font-ui flex min-h-8 pointer-coarse:min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-chrome-strong peer-disabled:cursor-not-allowed peer-disabled:line-through peer-disabled:opacity-50'
 
@@ -102,7 +102,7 @@ export function SpecSheet({ open, onClose, product, action, inCart, onConfirm, g
       footer={
         <div className="space-y-2">
           {guest && action === 'buy' && last && <p className={`text-center text-sm ${kral ? 'font-kral-mono text-kral-muted' : 'text-fg-muted'}`}>You&apos;ll sign in before you pay.</p>}
-          <button type="button" onClick={confirm} disabled={left <= 0} className={kral ? `${KRAL_PRIMARY} w-full` : `${SHOP_PRIMARY} min-h-14! w-full text-lg!`}>
+          <button type="button" onClick={confirm} disabled={left <= 0} className={kral ? `${action === 'buy' ? KRAL_CONFIRM : KRAL_PRIMARY} w-full` : `${SHOP_PRIMARY} min-h-14! w-full text-lg!`}>
             {!kral && (action === 'cart' ? <CartIcon /> : <BagIcon />)}
             {verb}
           </button>

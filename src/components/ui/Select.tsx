@@ -329,7 +329,7 @@ export function Select<T extends string | number>({ label, value, options, onCha
         onKeyDown={onKeyDown}
         className={`${
           kral
-            ? 'kral-focus font-kral-mono flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-none border border-kral-fg bg-transparent px-3 text-base font-medium text-kral-fg uppercase transition-colors duration-150 ease-out hover:bg-kral-fg/10 aria-expanded:bg-kral-fg/10 motion-reduce:transition-none md:text-xs md:tracking-[0.08em]'
+            ? 'kral-focus font-kral-mono flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-kral border border-kral-fg bg-transparent px-3 text-base font-medium text-kral-fg uppercase transition-colors duration-150 ease-out hover:bg-kral-fg/10 aria-expanded:bg-kral-fg/10 motion-reduce:transition-none md:text-xs md:tracking-[0.08em]'
             : 'skeuo font-ui flex min-h-9 pointer-coarse:min-h-11 max-md:min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-sm font-semibold'
         } ${className}`}
       >

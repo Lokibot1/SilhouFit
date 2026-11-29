@@ -34,7 +34,7 @@ export function UnreadBadge({ count, neutral = false }: { count: number; neutral
   return (
     <span
       aria-label={`${count} unread`}
-      className={`font-ui flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${neutral ? 'bg-fg text-canvas' : 'bg-kral-red text-kral-paper'}`}
+      className={`font-ui flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${neutral ? 'bg-fg text-canvas' : 'bg-kral-danger text-kral-paper'}`}
     >
       {count > 99 ? '99+' : count}
     </span>
@@ -70,7 +70,7 @@ export function Row({ thread, selected, selfId, onSelect }: { thread: Conversati
               {mine && 'You: '}
               {thread.lastMessage ? previewText(thread.lastMessage) : 'No messages yet'}
             </span>
-            {unread && <span role="img" aria-label="Unread" className="size-2.5 shrink-0 rounded-full bg-kral-red" />}
+            {unread && <span role="img" aria-label="Unread" className="size-2.5 shrink-0 rounded-full bg-kral-danger" />}
           </span>
         </span>
       </button>

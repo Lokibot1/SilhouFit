@@ -29,6 +29,14 @@
           document.documentElement.classList.add('dark')
         }
       } catch (e) {}
+      // UI theme: Professional is a data attribute, KRAL is none. Same rule as service/uiTheme.ts resolveUiTheme.
+      try {
+        var role = (JSON.parse(localStorage.getItem('silhoufit-session') || 'null') || {}).role
+        if (['superadmin', 'admin', 'staff'].indexOf(role) < 0) role = 'customer'
+        var saved = (JSON.parse(localStorage.getItem('silhoufit-ui-theme') || 'null') || {})[role]
+        if (saved !== 'kral' && saved !== 'professional') saved = role === 'customer' ? 'kral' : 'professional'
+        if (saved === 'professional') document.documentElement.dataset.uiTheme = 'professional'
+      } catch (e) {}
     </script>
   </head>
   <body>

@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { useCurrentUser } from '../hooks/useCurrentUser'
+import { readUiThemes, resolveUiTheme, setUiTheme as saveUiTheme, type UiTheme, type UiThemes } from '../service/uiTheme'
 
 type Theme = 'light' | 'dark'
 type Preference = Theme | 'system'
@@ -26,6 +28,9 @@ interface ThemeContextValue {
   theme: Theme
   preference: Preference
   setPreference: (preference: Preference) => void
+  /** The look for the signed-in role: KRAL (no attribute on <html>) or Professional (data-ui-theme). */
+  uiTheme: UiTheme
+  setUiTheme: (uiTheme: UiTheme) => void
   toggleTheme: (origin?: { x: number; y: number }) => void
 }
 
@@ -34,6 +39,9 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState<Preference>(getInitialPreference)
   const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches)
+  const [uiThemes, setUiThemes] = useState<UiThemes>(readUiThemes)
+  const role = useCurrentUser()?.role
+  const uiTheme = resolveUiTheme(role, uiThemes)
   const theme: Theme = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
 
   // Follow the OS only while the preference is System.
@@ -50,6 +58,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
+
+  // Professional is the attribute; KRAL is its absence, so KRAL renders exactly as before. Runs again when the role changes.
+  useLayoutEffect(() => {
+    if (uiTheme === 'professional') document.documentElement.dataset.uiTheme = 'professional'
+    else delete document.documentElement.dataset.uiTheme
+  }, [uiTheme])
+
+  const setUiTheme = useCallback(
+    (next: UiTheme) => {
+      saveUiTheme(role, next)
+      setUiThemes((current) => ({ ...current, [role ?? 'customer']: next }))
+    },
+    [role],
+  )
 
   useLayoutEffect(() => {
     localStorage.setItem(STORAGE_KEY, preference)
@@ -91,7 +113,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <ThemeContext.Provider value={{ theme, preference, setPreference, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, preference, setPreference, uiTheme, setUiTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   )

@@ -42,7 +42,7 @@ function Bubble({ id, label, anchor, wrap, kral }: BubbleProps) {
       style={place}
       className={`pointer-events-none fixed z-(--z-popover) ${wrap ? 'w-max max-w-[min(18rem,calc(100vw-1rem))]' : 'max-w-[calc(100vw-1rem)]'} ${
         kral
-          ? 'font-kral-mono rounded-none bg-kral-fg px-3 py-1.5 text-xs tracking-[0.08em] text-kral-bg uppercase'
+          ? 'font-kral-mono rounded-kral bg-kral-fg px-3 py-1.5 text-xs tracking-[0.08em] text-kral-bg uppercase'
           : 'font-ui rounded-xl bg-fg px-3 py-1.5 text-sm text-canvas shadow-[0_8px_20px_-8px_rgb(var(--shadow-key)/var(--shadow-b))]'
       }`}
     >

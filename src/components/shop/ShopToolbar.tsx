@@ -42,7 +42,7 @@ export function ShopToolbar(props: ShopToolbarProps) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4 sm:gap-3">
       <div className="flex items-center gap-2 max-sm:w-full sm:gap-3">
-        <button type="button" data-tour="shop-filters" data-filters-trigger onClick={props.onOpenFilters} className={`${KRAL_SECONDARY} max-sm:flex-1`}>
+        <button type="button" data-tour="shop-filters" data-filters-trigger onClick={props.onOpenFilters} className={`${KRAL_SECONDARY} min-btn max-sm:flex-1`}>
           <FilterIcon />
           Filters
           {props.activeFilters + Number(props.categoryActive) > 0 && (
@@ -67,7 +67,7 @@ export function ShopToolbar(props: ShopToolbarProps) {
       {/* Mono caps at 16px are wide: each gets a fixed compact width and they wrap onto their own rows only when the screen is too narrow for both.
           Phones keep two rows (Filters + layout, then Sort): the page size stays at its default there. */}
       <div className="flex flex-wrap gap-2 max-sm:w-full sm:gap-3">
-        <div className="w-56 max-w-full max-sm:w-full">
+        <div className="min-select w-56 max-w-full max-sm:w-full">
           {props.fit ? (
             <p className="font-kral-mono flex min-h-11 items-center text-base text-kral-muted uppercase md:text-xs md:tracking-[0.08em]">Sorted by best fit</p>
           ) : (
@@ -81,7 +81,7 @@ export function ShopToolbar(props: ShopToolbarProps) {
             />
           )}
         </div>
-        <div className="w-44 max-w-full max-sm:hidden">
+        <div className="min-select w-44 max-w-full max-sm:hidden">
           <Select
             label="Pieces per page"
             value={props.perPage}

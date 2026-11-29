@@ -7,7 +7,7 @@ import { OrderStatusChip } from '../../components/orders/OrderStatusChip'
 import { OrderTimeline } from '../../components/orders/OrderTimeline'
 import { OrdersBreadcrumb } from '../../components/orders/OrdersBreadcrumb'
 import { OrderDetailSkeleton } from '../../components/orders/OrdersSkeleton'
-import { KRAL_DANGER, KRAL_PRIMARY, KRAL_SECONDARY } from '../../components/shop/shopControls'
+import { KRAL_CONFIRM, KRAL_DANGER, KRAL_PRIMARY, KRAL_SECONDARY } from '../../components/shop/shopControls'
 import { useToast } from '../../components/toast/useToast'
 import { PhotoImg } from '../../components/ui/PhotoImg'
 import { SampleDataBadge } from '../../components/ui/SampleDataBadge'
@@ -168,7 +168,7 @@ function OrderBody({ order, onCancel, onRefresh, onUpdate }: { order: CustomerOr
             ) : (
               <>
                 <p className={`${MUTED} mt-2`}>The courier marked this order as delivered. Confirm once the parcel is in your hands, or contact the seller if something is wrong.</p>
-                <button type="button" onClick={() => void confirmReceived()} disabled={confirming} aria-busy={confirming} className={`${KRAL_PRIMARY} mt-4 w-fit`}>
+                <button type="button" onClick={() => void confirmReceived()} disabled={confirming} aria-busy={confirming} className={`${KRAL_CONFIRM} mt-4 w-fit`}>
                   {confirming && <SpinnerIcon />}
                   Confirm order received
                 </button>

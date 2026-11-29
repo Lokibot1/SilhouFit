@@ -66,7 +66,7 @@ export function Popover({ id, anchor, onClose, children, tone }: PopoverProps) {
       animate={{ opacity: 1, scale: 1, transition: FADE }}
       exit={{ opacity: 0, scale: 0.98, transition: FADE }}
       style={place}
-      className={`fixed z-(--z-popover) w-max max-w-[calc(100vw-1rem)] border p-3 ${tone === 'kral' ? 'rounded-none border-kral-fg bg-kral-bg' : 'rounded-xl border-line-strong bg-canvas shadow-popover'}`}
+      className={`fixed z-(--z-popover) w-max max-w-[calc(100vw-1rem)] border p-3 ${tone === 'kral' ? 'rounded-kral border-kral-fg bg-kral-bg' : 'rounded-xl border-line-strong bg-canvas shadow-popover'}`}
     >
       {children}
     </motion.div>,
