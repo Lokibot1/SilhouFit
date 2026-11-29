@@ -191,6 +191,9 @@ function Delivery({ detail }: { detail: AdminOrderDetail }) {
         <Row label="Delivery fee">
           <span className="tabular-nums">{formatPeso(shipment.deliveryFee)}</span>
         </Row>
+        {detail.status === 'DELIVERED' && (
+          <Row label="Customer received">{detail.receivedAt ? <PlacedAt iso={detail.receivedAt} /> : <span className="text-fg-muted">Not confirmed yet</span>}</Row>
+        )}
         {tracking && (
           <Row label="Tracking">
             <a href={tracking} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold underline decoration-chrome-strong decoration-2 underline-offset-2 hover:text-chrome-strong">

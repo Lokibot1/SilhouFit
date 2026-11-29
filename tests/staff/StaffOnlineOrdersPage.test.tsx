@@ -7,7 +7,7 @@ import { ToastProvider } from '../../src/components/toast/ToastProvider'
 import type { AdminOrderDetail, AdminOrderMetrics, AdminOrderRow, AdminOrdersPage } from '../../src/service/adminOrdersApi'
 import { ProductListError } from '../../src/service/fetchProductList'
 import { clearSession, setSession } from '../../src/service/session'
-import { customerOrder, orderItem } from '../fixtures/orders'
+import { customerOrder, orderItem, shipment } from '../fixtures/orders'
 
 vi.mock('../../src/service/adminOrdersApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/service/adminOrdersApi')>()),
@@ -313,6 +313,15 @@ describe('Online orders page', () => {
     const drawer = await openOrder(1)
     expect(await within(drawer).findByText('This order is closed.')).toBeInTheDocument()
     expect(within(drawer).queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument()
+  })
+
+  it('shows staff whether the customer confirmed a delivered order was received', async () => {
+    list.mockResolvedValue(answer([row(1, { status: 'DELIVERED' })]))
+    detail.mockResolvedValue(detailOf(row(1, { status: 'DELIVERED' }), { shipment: { ...shipment({ status: 'COMPLETED' }), externalOrderId: null } }))
+    renderPage()
+    const drawer = await openOrder(1)
+    expect(await within(drawer).findByText('Customer received')).toBeInTheDocument()
+    expect(within(drawer).getByText('Not confirmed yet')).toBeInTheDocument()
   })
 
   it('asks "Are you sure?" before cancelling an unpaid order and cancels with the reason', async () => {

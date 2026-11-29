@@ -1,6 +1,6 @@
 import { SIMULATED_AUTH } from '../config/accountPolicy'
 import { ProductListError, request, type ProductListErrorKind } from './fetchProductList'
-import { addSampleOrder, allSampleOrders, cancelSampleOrderById, findSampleOrder } from './sampleOrders'
+import { addSampleOrder, allSampleOrders, cancelSampleOrderById, confirmSampleOrderReceived, findSampleOrder } from './sampleOrders'
 import { getSession } from './session'
 import { simulateRequest, type RequestOptions } from './simulateRequest'
 
@@ -75,6 +75,8 @@ export interface CustomerOrder {
   paidAt: string | null
   cancelledAt: string | null
   cancellationReason: string | null
+  /** When the shopper confirmed the parcel arrived; null until they do. */
+  receivedAt: string | null
   createdAt: string
   items: CustomerOrderItem[]
   shipment: CustomerShipment | null
@@ -195,6 +197,7 @@ export function toOrder(value: unknown): CustomerOrder {
     paidAt: text(value.paidAt),
     cancelledAt: text(value.cancelledAt),
     cancellationReason: text(value.cancellationReason),
+    receivedAt: text(value.receivedAt),
     createdAt,
     items: value.items.map(toItem),
     shipment: toShipment(value.shipment),
@@ -202,7 +205,7 @@ export function toOrder(value: unknown): CustomerOrder {
   }
 }
 
-type Operation = 'create' | 'quote' | 'read' | 'cancel' | 'pay'
+type Operation = 'create' | 'quote' | 'read' | 'cancel' | 'pay' | 'receive'
 
 const STOCK_WORDS = /stock|unavailable|no longer available|invalid quantity/i
 
@@ -367,6 +370,20 @@ export async function cancelOrder(id: string, reason?: string, { signal, delayMs
         return cancelled
       }, { signal, delayMs })
     : toOrder(await call('POST', `/orders/${encodeURIComponent(id)}/cancel`, body, signal, 'cancel'))
+  invalidate()
+  return order
+}
+
+/** Feature: Orders – Confirm received */
+/** POST /orders/:id/confirm-received. Only a DELIVERED order can be confirmed, and confirming twice keeps the first time. Needs the backend ticket "Customer order-received confirmation". */
+export async function confirmOrderReceived(id: string, { signal, delayMs }: RequestOptions = {}): Promise<CustomerOrder> {
+  const order = usesSampleOrders()
+    ? await sample(() => {
+        const confirmed = confirmSampleOrderReceived(id)
+        if (!confirmed) throw new OrdersError(findSampleOrder(id) ? 'validation' : 'not-found')
+        return confirmed
+      }, { signal, delayMs })
+    : toOrder(await call('POST', `/orders/${encodeURIComponent(id)}/confirm-received`, {}, signal, 'receive'))
   invalidate()
   return order
 }

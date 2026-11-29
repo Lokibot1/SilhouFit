@@ -34,6 +34,7 @@ export const customerOrder = (over: Partial<CustomerOrder> = {}): CustomerOrder 
   paidAt: null,
   cancelledAt: null,
   cancellationReason: null,
+  receivedAt: null,
   createdAt: '2026-10-26T02:30:00.000Z',
   items: [orderItem()],
   shipment: null,

@@ -17,7 +17,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useMetaDescription } from '../../hooks/useMetaDescription'
 import { useOrder } from '../../hooks/useOrders'
-import { createCheckoutSession, OrdersError, usesSampleOrders, type CustomerOrder } from '../../service/ordersApi'
+import { confirmOrderReceived, createCheckoutSession, OrdersError, usesSampleOrders, type CustomerOrder } from '../../service/ordersApi'
 import { formatOrderTime, formatPeso, variantLabel } from '../../utils/format'
 import { notificationSentence } from '../../utils/notifications'
 import { adaptOrderToReceipt, buildTimeline, canBuyAgain, canCancel, canPay, hasShipped, paymentStatusLabel, shipmentEventLabel, trackingLink } from '../../utils/orders'
@@ -72,8 +72,10 @@ function DeliveryUpdates({ events }: { events: CustomerOrder['shipmentEvents'] }
   )
 }
 
-function OrderBody({ order, onCancel, onRefresh }: { order: CustomerOrder; onCancel: (order: CustomerOrder) => void; onRefresh: () => void }) {
+function OrderBody({ order, onCancel, onRefresh, onUpdate }: { order: CustomerOrder; onCancel: (order: CustomerOrder) => void; onRefresh: () => void; onUpdate: (order: CustomerOrder) => void }) {
   const toast = useToast()
+  const [confirming, setConfirming] = useState(false)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
   const { busy, buyAgain } = useBuyAgain()
   const [downloading, setDownloading] = useState(false)
   const [receiptFailed, setReceiptFailed] = useState(false)
@@ -98,6 +100,26 @@ function OrderBody({ order, onCancel, onRefresh }: { order: CustomerOrder; onCan
         onRefresh()
       } else setPayFailed(true)
       setPaying(false)
+    }
+  }
+
+  async function confirmReceived() {
+    if (confirming) return
+    setConfirming(true)
+    setConfirmError(null)
+    try {
+      const updated = await confirmOrderReceived(order.id)
+      toast.show({ kind: 'success', message: `Thanks! Order ${updated.orderNumber} is marked as received.` })
+      onUpdate(updated)
+    } catch (failure) {
+      const kind = failure instanceof OrdersError ? failure.kind : 'server'
+      setConfirmError(
+        kind === 'network'
+          ? "We couldn't save your confirmation because the connection dropped. Check your connection, then press Confirm order received again."
+          : "We couldn't save your confirmation because something went wrong on our side. Press Confirm order received to try again.",
+      )
+    } finally {
+      setConfirming(false)
     }
   }
 
@@ -132,6 +154,32 @@ function OrderBody({ order, onCancel, onRefresh }: { order: CustomerOrder; onCan
               {order.cancellationReason ? <>Reason: {order.cancellationReason}</> : 'No reason was given.'}
             </p>
           </div>
+        )}
+
+        {order.status === 'DELIVERED' && (
+          <section aria-labelledby="order-received" className={`${SECTION} border-kral-fg`}>
+            <h2 id="order-received" className={HEADING}>
+              {order.receivedAt ? 'Order received' : 'Did your order arrive?'}
+            </h2>
+            {order.receivedAt ? (
+              <p role="status" className={`${MUTED} mt-2`}>
+                You confirmed you received this order on <span className="tabular-nums">{formatOrderTime(order.receivedAt)}</span>.
+              </p>
+            ) : (
+              <>
+                <p className={`${MUTED} mt-2`}>The courier marked this order as delivered. Confirm once the parcel is in your hands, or contact the seller if something is wrong.</p>
+                <button type="button" onClick={() => void confirmReceived()} disabled={confirming} aria-busy={confirming} className={`${KRAL_PRIMARY} mt-4 w-fit`}>
+                  {confirming && <SpinnerIcon />}
+                  Confirm order received
+                </button>
+                {confirmError && (
+                  <p role="alert" className="font-kral-mono mt-3 text-base leading-snug text-danger md:text-sm">
+                    {confirmError}
+                  </p>
+                )}
+              </>
+            )}
+          </section>
         )}
 
         {hasShipped(order) && shipment && (
@@ -375,7 +423,7 @@ function OrderPage({ id }: { id: string }) {
         </div>
       )}
 
-      {order && <OrderBody order={order} onCancel={cancel.open} onRefresh={refresh} />}
+      {order && <OrderBody order={order} onCancel={cancel.open} onRefresh={refresh} onUpdate={update} />}
 
       <CancelOrderModal
         open={cancel.target !== null}

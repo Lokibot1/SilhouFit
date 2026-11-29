@@ -39,6 +39,7 @@ function order(n: number, day: string, over: Partial<CustomerOrder> & Pick<Custo
     paidAt: null,
     cancelledAt: null,
     cancellationReason: null,
+    receivedAt: null,
     createdAt: `${day}T02:30:00.000Z`,
     shipment: null,
     shipmentEvents: [],
@@ -131,6 +132,16 @@ export function addSampleOrder({ shippingFee, sellerNotes, courierNotes }: { shi
   next.createdAt = new Date().toISOString()
   store = [next, ...store]
   return next
+}
+
+/** Marks a DELIVERED order as received; null when there is no such order or it is not delivered yet. A second call keeps the first time. */
+export function confirmSampleOrderReceived(id: string): CustomerOrder | null {
+  const found = findSampleOrder(id)
+  if (!found || found.status !== 'DELIVERED') return null
+  if (found.receivedAt) return found
+  const received: CustomerOrder = { ...found, receivedAt: new Date().toISOString() }
+  store = store.map((o) => (o.id === id ? received : o))
+  return received
 }
 
 /** Cancels an unpaid PENDING_PAYMENT order; null when there is no such order or it has moved on. */

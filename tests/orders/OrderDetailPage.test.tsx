@@ -13,6 +13,7 @@ import { customerOrder, ORDER_ID, shipment } from '../fixtures/orders'
 const api = vi.hoisted(() => ({
   fetchOrder: vi.fn(),
   cancelOrder: vi.fn(),
+  confirmOrderReceived: vi.fn(),
   createCheckoutSession: vi.fn(),
   getCachedOrders: vi.fn(() => null),
   getCachedOrder: vi.fn(() => null),
@@ -113,6 +114,32 @@ describe('OrderDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull()
     expect(screen.queryByText(/couldn't open the payment page/)).toBeNull()
     expect(api.fetchOrder).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets the shopper confirm a delivered order was received, then shows when they did', async () => {
+    api.fetchOrder.mockResolvedValue(customerOrder({ status: 'DELIVERED', paymentStatus: 'PAID' }))
+    api.confirmOrderReceived.mockResolvedValue(customerOrder({ status: 'DELIVERED', paymentStatus: 'PAID', receivedAt: '2026-10-30T02:00:00.000Z' }))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm order received' }))
+    expect(api.confirmOrderReceived).toHaveBeenCalledWith(ORDER_ID)
+    expect(await screen.findByRole('heading', { name: 'Order received' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm order received' })).toBeNull()
+  })
+
+  it('keeps the confirm button and says why when confirming the order fails', async () => {
+    api.fetchOrder.mockResolvedValue(customerOrder({ status: 'DELIVERED', paymentStatus: 'PAID' }))
+    api.confirmOrderReceived.mockRejectedValue(new OrdersError('network'))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm order received' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/connection dropped/)
+    expect(screen.getByRole('button', { name: 'Confirm order received' })).toBeEnabled()
+  })
+
+  it('offers no received confirmation before the order is delivered', async () => {
+    api.fetchOrder.mockResolvedValue(customerOrder({ status: 'OUT_FOR_DELIVERY', paymentStatus: 'PAID' }))
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: 'SHF-20261026-ABC123' })
+    expect(screen.queryByRole('button', { name: 'Confirm order received' })).toBeNull()
   })
 
   it('sends a signed-out visitor to login and back here', async () => {
