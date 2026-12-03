@@ -99,6 +99,7 @@ const customer = (id: string, firstName: string, lastName: string, status: Custo
   offenseCount: 0,
   messagingBlockedAt: null,
   messagingBlockedReason: null,
+  deactivatedReason: null,
 })
 const SAM = staff('s1', 'Sam', 'Reyes')
 const ANA = staff('s2', 'Ana', 'Cruz')
@@ -229,11 +230,37 @@ describe('Customers tab', () => {
     const loads = vi.mocked(listCustomerAccounts).mock.calls.length
     await userEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Customer' }))
     expect(await screen.findByText('Kim Tan deactivated.')).toBeInTheDocument()
-    expect(deactivateAccountApi).toHaveBeenCalledWith('c1')
+    expect(deactivateAccountApi).toHaveBeenCalledWith('c1', '')
     await waitFor(() => expect(vi.mocked(listCustomerAccounts).mock.calls.length).toBeGreaterThan(loads))
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByText('Deactivation undone. Kim Tan can sign in again.')).toBeInTheDocument()
     expect(activateAccountApi).toHaveBeenCalledWith('c1')
+  })
+
+  it('sends the typed reason, counts it, and clears it for the next question', async () => {
+    vi.mocked(deactivateAccountApi).mockResolvedValue({ id: 'c1' })
+    await openCustomers()
+    await userEvent.click(row('Deactivate Kim Tan'))
+    let dialog = await screen.findByRole('dialog', { name: 'Deactivate Kim Tan?' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Fraud')
+    expect(dialog).toHaveTextContent('5/500')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Customer' }))
+    expect(await screen.findByText('Kim Tan deactivated.')).toBeInTheDocument()
+    expect(deactivateAccountApi).toHaveBeenCalledWith('c1', 'Fraud')
+    await userEvent.click(row('Deactivate Kim Tan'))
+    dialog = await screen.findByRole('dialog', { name: 'Deactivate Kim Tan?' })
+    expect(within(dialog).getByRole('textbox', { name: /Reason/ })).toHaveValue('')
+  })
+
+  it('shows the 409 sentence, with no Retry, and reloads the list', async () => {
+    vi.mocked(deactivateAccountApi).mockRejectedValue(new StaffApiError('conflict', 'User account is already deactivated', 409))
+    await openCustomers()
+    const loads = vi.mocked(listCustomerAccounts).mock.calls.length
+    await userEvent.click(row('Deactivate Kim Tan'))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Deactivate Customer' }))
+    expect(await screen.findByText(/User account is already deactivated/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    await waitFor(() => expect(vi.mocked(listCustomerAccounts).mock.calls.length).toBeGreaterThan(loads))
   })
 
   it('activates an inactive customer at once, with no question', async () => {
@@ -583,7 +610,7 @@ describe('Staff tab', () => {
       await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Deactivate Staff' }))
       expect(await screen.findByText('Sam Reyes deactivated.')).toBeInTheDocument()
       expect(deactivateAccountApi).toHaveBeenCalledTimes(1)
-      expect(deactivateAccountApi).toHaveBeenCalledWith('s1')
+      expect(deactivateAccountApi).toHaveBeenCalledWith('s1', '')
       await waitFor(() => expect(vi.mocked(listStaffAccounts).mock.calls.length).toBeGreaterThan(loads))
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
       expect(await screen.findByText('Deactivation undone. Sam Reyes can sign in again.')).toBeInTheDocument()
@@ -667,7 +694,7 @@ describe('Admins tab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Deactivate Jo Lim?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Admin' }))
     expect(await screen.findByText('Jo Lim deactivated.')).toBeInTheDocument()
-    expect(deactivateAccountApi).toHaveBeenCalledWith('a1')
+    expect(deactivateAccountApi).toHaveBeenCalledWith('a1', '')
   })
 
   it('sends the reset email to the admin address', async () => {

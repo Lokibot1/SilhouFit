@@ -391,6 +391,26 @@ describe('messaging block and offense count on a customer', () => {
     expect(data[1]).toMatchObject({ offenseCount: 0, messagingBlockedAt: null, messagingBlockedReason: null })
   })
 
+  it('maps deactivatedReason, null when the API sends none', async () => {
+    reply({ data: [{ ...ITEM, role: 'customer', isActive: false, deactivatedReason: 'Spam' }, { ...ITEM, role: 'customer' }], meta: META })
+    const { data } = await listCustomerAccounts({})
+    expect(data[0]).toMatchObject({ deactivatedReason: 'Spam' })
+    expect(data[1]).toMatchObject({ deactivatedReason: null })
+  })
+
+  it('deactivates with a trimmed reason, or with no body when there is none', async () => {
+    reply(ITEM)
+    await deactivateAccountApi('u1', '  Spam  ')
+    expect(requested().pathname).toBe('/users/u1/deactivate')
+    expect(sent()).toEqual({ reason: 'Spam' })
+    reply(ITEM)
+    await deactivateAccountApi('u1', '  ')
+    expect(fetchMock.mock.calls[1][1].body).toBeUndefined()
+    reply(ITEM)
+    await deactivateAccountApi('u1')
+    expect(fetchMock.mock.calls[2][1].body).toBeUndefined()
+  })
+
   it('blocks with a trimmed reason (POST /users/:id/block-messaging) and returns the customer', async () => {
     reply(BLOCKED)
     const account = await blockMessagingApi('u1', ' Spam ')

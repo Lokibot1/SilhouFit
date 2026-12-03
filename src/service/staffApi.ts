@@ -59,10 +59,11 @@ function toAccount(value: unknown): Omit<StaffAccount, 'role'> {
 
 const toCustomerAccount = (value: unknown): CustomerAccount => {
   const account = toAccount(value)
-  const { offenseCount, messagingBlockedAt, messagingBlockedReason } = value as Record<string, unknown>
+  const { offenseCount, messagingBlockedAt, messagingBlockedReason, deactivatedReason } = value as Record<string, unknown>
   return {
     ...account,
     role: 'customer',
+    deactivatedReason: isText(deactivatedReason) ? deactivatedReason : null,
     offenseCount: count(offenseCount, 0),
     messagingBlockedAt: isText(messagingBlockedAt) ? messagingBlockedAt : null,
     messagingBlockedReason: isText(messagingBlockedReason) ? messagingBlockedReason : null,
@@ -191,15 +192,15 @@ export const inviteAdminAccountApi = (input: InviteInput) => invite('admin', toA
 /** POST /users/staff/invite with role superadmin (a superadmin only; anyone else gets 403). */
 export const inviteSuperadminAccountApi = (input: InviteInput) => invite('superadmin', toSuperadminAccount, input)
 
-async function setActive(action: 'deactivate' | 'activate', id: string): Promise<{ id: string }> {
-  const body = await call('POST', `/users/${encodeURIComponent(id)}/${action}`, undefined)
+async function setActive(action: 'deactivate' | 'activate', id: string, payload?: { reason: string }): Promise<{ id: string }> {
+  const body = await call('POST', `/users/${encodeURIComponent(id)}/${action}`, payload)
   if (!isRecord(body) || !isText(body.id)) throw new StaffApiError('server')
   accountsChanged()
   return { id: body.id }
 }
 
-/** POST /users/:id/deactivate (no body). The server bans the account in Supabase Auth, so it cannot sign in or refresh, and keeps it. An admin may deactivate staff and customers; a superadmin anyone; nobody their own. */
-export const deactivateAccountApi = (id: string) => setActive('deactivate', id)
+/** POST /users/:id/deactivate with an optional reason (a blank one sends no body). The server bans the account in Supabase Auth, so it cannot sign in or refresh, and keeps it. An admin may deactivate staff and customers; a superadmin anyone; nobody their own. */
+export const deactivateAccountApi = (id: string, reason?: string) => setActive('deactivate', id, reason?.trim() ? { reason: reason.trim() } : undefined)
 
 /** POST /users/:id/activate (no body). The person can sign in again with their current password. */
 export const activateAccountApi = (id: string) => setActive('activate', id)

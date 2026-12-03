@@ -112,6 +112,18 @@ describe('fetchActivityLogs', () => {
     ])
   })
 
+  it('adds the deactivation reason to the detail of a deactivation, with a fallback description', async () => {
+    send.mockResolvedValue(
+      page([
+        entry({ action: 'USER_DEACTIVATED', description: 'Deactivated user a@b.co (customer)', metadata: { reason: 'Fraud' } }),
+        entry({ id: 'a2', action: 'USER_DEACTIVATED', description: null, metadata: { reason: 'Fraud' } }),
+        entry({ id: 'a3', action: 'USER_DEACTIVATED', description: 'Deactivated user a@b.co (customer)', metadata: { reason: null } }),
+      ]),
+    )
+    const { data } = await fetchActivityLogs({})
+    expect(data.map((log) => log.detail)).toEqual(['Deactivated user a@b.co (customer). Reason: Fraud', 'Account deactivated. Reason: Fraud', 'Deactivated user a@b.co (customer)'])
+  })
+
   it('files every refund action under Transactions, a gateway one as the payment gateway', async () => {
     const actions = ['REFUND_REQUESTED', 'REFUND_SUCCEEDED', 'REFUND_FAILED', 'REFUND_MANUAL_ACTION_REQUIRED', 'REFUND_RETRIED', 'REFUND_MANUALLY_RESOLVED']
     send.mockResolvedValue(page(actions.map((action, i) => entry({ id: `r${i}`, action, ...(i === 1 && { actor: { id: null, type: 'WEBHOOK', role: null, email: null, fullName: null } }) }))))

@@ -44,6 +44,7 @@ const customer = (id: string, firstName: string, over: Partial<CustomerAccount> 
   offenseCount: 0,
   messagingBlockedAt: null,
   messagingBlockedReason: null,
+  deactivatedReason: null,
   ...over,
 })
 const signInAs = (role: 'admin' | 'superadmin' | 'staff') => act(() => setSession({ name: 'Dev', email: 'dev@silhoufit.dev', role }))

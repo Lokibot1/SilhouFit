@@ -76,10 +76,10 @@ export function actorLabel(action: string, type: (typeof ACTOR_TYPES)[number], f
   return fullName ?? email ?? 'Removed account'
 }
 
-/** A messaging block carries the admin's reason in its metadata, not in the description. */
+/** A messaging block or a deactivation carries the admin's reason in its metadata, not in the description. */
 function withReason(action: string, description: string | null, reason: string | null): string | undefined {
-  if (action !== 'USER_MESSAGING_BLOCKED' || !reason) return description ?? undefined
-  return `${description ?? 'Messaging blocked'}. Reason: ${reason}`
+  if ((action !== 'USER_MESSAGING_BLOCKED' && action !== 'USER_DEACTIVATED') || !reason) return description ?? undefined
+  return `${description ?? (action === 'USER_DEACTIVATED' ? 'Account deactivated' : 'Messaging blocked')}. Reason: ${reason}`
 }
 
 function toLog(value: unknown): ActivityLog {

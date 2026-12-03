@@ -51,6 +51,8 @@ export interface CustomerAccount extends BaseAccount {
   /** ISO time, set while the customer cannot send chat messages. */
   messagingBlockedAt: string | null
   messagingBlockedReason: string | null
+  /** Why an admin deactivated the account, while it is inactive. */
+  deactivatedReason: string | null
 }
 
 export interface Customer extends BaseAccount {

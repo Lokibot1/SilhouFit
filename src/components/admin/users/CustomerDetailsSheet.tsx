@@ -113,6 +113,12 @@ export function CustomerDetailsSheet({ account, onClose, onChanged }: CustomerDe
                   <StatusBadge status={account.status} />
                 </dd>
               </div>
+              {account.status === 'inactive' && account.deactivatedReason && (
+                <div className="flex gap-2">
+                  <dt className="text-fg-muted">Reason:</dt>
+                  <dd className="min-w-0 break-words text-fg">{account.deactivatedReason}</dd>
+                </div>
+              )}
             </dl>
 
             <CustomerPurchases id={account.id} />
