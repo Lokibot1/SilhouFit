@@ -27,13 +27,13 @@ vi.mock('../../src/components/toast/useToast', () => ({ useToast: () => toast })
 
 // The Realtime channel: the test plays the server by calling what the hook handed to subscribeToMessages.
 const channel = vi.hoisted(() => ({
-  open: undefined as undefined | { topic: string; onMessage: (message: ChatMessage) => void; onStatus: (status: string) => void; onTyping?: (sender: MessageSender) => void },
+  open: undefined as undefined | { topic: string; onMessage: (message: ChatMessage) => void; onStatus: (status: string) => void; onTyping?: (sender: MessageSender) => void; onRead?: () => void },
   unsubscribe: vi.fn(),
 }))
 vi.mock('../../src/service/chatRealtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/service/chatRealtime')>()),
-  subscribeToMessages: (topic: string, onMessage: (message: ChatMessage) => void, onStatus: (status: string) => void, onTyping?: (sender: MessageSender) => void) => {
-    channel.open = { topic, onMessage, onStatus, onTyping }
+  subscribeToMessages: (topic: string, onMessage: (message: ChatMessage) => void, onStatus: (status: string) => void, onTyping?: (sender: MessageSender) => void, onRead?: () => void) => {
+    channel.open = { topic, onMessage, onStatus, onTyping, onRead }
     return channel.unsubscribe
   },
 }))
@@ -153,6 +153,14 @@ describe('useConversation', () => {
     insert(mine)
     expect(result.current.messages.map((m) => m.id)).toEqual(['m1', 'm3'])
     expect(markConversationRead).not.toHaveBeenCalled()
+  })
+
+  it('reads the detail again on a read broadcast, so the other side\'s read time moves without a reload', async () => {
+    const { result } = await setup()
+    expect(result.current.detail?.staffReadAt).toBeNull()
+    vi.mocked(fetchConversation).mockResolvedValue({ ...detail, staffReadAt: '2025-11-04T05:00:00Z' })
+    await act(async () => channel.open!.onRead!())
+    await waitFor(() => expect(result.current.detail?.staffReadAt).toBe('2025-11-04T05:00:00Z'))
   })
 
   it('ignores a broadcast for another conversation', async () => {

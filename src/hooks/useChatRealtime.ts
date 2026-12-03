@@ -112,5 +112,5 @@ export function useChatRefresh(topic: string | undefined, refresh: () => void, e
       window.clearTimeout(timer.current)
     }
   }, [schedule])
-  return useChatRealtime({ topic, enabled, onMessage: schedule, onSync: schedule })
+  return useChatRealtime({ topic, enabled, onMessage: schedule, onSync: schedule, onRead: schedule })
 }
