@@ -36,12 +36,10 @@ const REGIONS: Record<FitRegion, { body: keyof Entered; garment: MeasurementKey;
 /** A garment sleeve or inseam shorter than this share of the arm or leg is a short sleeve or a short (Shorts): it covers part of the limb, so it is not compared with the whole. */
 const MIN_SLEEVE_SHARE = 0.6
 
-export type FitPreference = 'snug' | 'true' | 'baggy'
-
-/** The chest, waist and hips ease (cm) a preference aims for; "true to fit" is the middle of "regular". */
-const GIRTH_EASE: Record<FitPreference, number> = { snug: 3, true: 8, baggy: 18 }
+/** The chest, waist and hips ease (cm) a size aims for: the middle of "regular". */
+const GIRTH_EASE = 8
 const GIRTH_REGIONS: FitRegion[] = ['chest', 'waist', 'hips']
-const targetEase = (region: FitRegion, pref: FitPreference) => (GIRTH_REGIONS.includes(region) ? GIRTH_EASE[pref] : region === 'inseam' ? 0 : 3.5)
+const targetEase = (region: FitRegion) => (GIRTH_REGIONS.includes(region) ? GIRTH_EASE : region === 'inseam' ? 0 : 3.5)
 /** The ease range over which a region's score falls from 1 to 0; the inseam has no lower limit, so it gets a fixed one. */
 const spanOf = (region: FitRegion) => (region === 'inseam' ? 8 : REGIONS[region].limits[3] - REGIONS[region].limits[0])
 
@@ -67,29 +65,45 @@ export function compareFit(body: Entered, garment: GarmentValues): Fit {
 }
 
 /**
- * The size to select first: of the sizes that are not too tight, the one whose chest ease is closest to the preferred fit (true to fit by default). Pass sizes smallest
+ * The size to select first: of the sizes that are not too tight, the one whose chest ease is closest to the target ease. Pass sizes smallest
  * first (as `buildSizeGuide` does); the smaller wins a tie.
  * A size row with no chest (Pants) is ranked by its waist ease instead, with the same target. Null when nothing can be compared, or when every
  * size is too tight.
  */
-export function recommendSize(body: Entered, sizes: { size: string; values: GarmentValues }[], pref: FitPreference = 'true'): string | null {
+export function recommendSize(body: Entered, sizes: { size: string; values: GarmentValues }[]): string | null {
   let best: { size: string; distance: number } | null = null
   for (const { size, values } of sizes) {
     const fit = compareFit(body, values)
     const girth = fit.regions.chest ?? fit.regions.waist
     if (!girth || fit.overall === 'too-tight') continue
-    const distance = Math.abs(girth.easeCm - GIRTH_EASE[pref])
+    const distance = Math.abs(girth.easeCm - GIRTH_EASE)
     if (!best || distance < best.distance) best = { size, distance }
   }
   return best?.size ?? null
 }
 
-/** How well a size matches the preferred fit, 0 to 100: each region scores by how near its ease is to the target, a too-tight one 0. Null when nothing was compared. */
-export function fitMatch(fit: Fit, pref: FitPreference = 'true'): number | null {
+/** The chest, waist or hips ease (cm) that sits in the middle of each level. */
+const LEVEL_EASE: Record<FitLevel, number> = { 'too-tight': -3, fitted: 3, regular: GIRTH_EASE, loose: 18, oversized: 26 }
+
+/** The size whose chest ease (waist for Pants) is closest to the middle of a fit level; the smaller wins a tie. Null when nothing can be compared. */
+export function sizeForLevel(body: Entered, sizes: { size: string; values: GarmentValues }[], level: FitLevel): string | null {
+  let best: { size: string; distance: number } | null = null
+  for (const { size, values } of sizes) {
+    const fit = compareFit(body, values)
+    const girth = fit.regions.chest ?? fit.regions.waist
+    if (!girth) continue
+    const distance = Math.abs(girth.easeCm - LEVEL_EASE[level])
+    if (!best || distance < best.distance) best = { size, distance }
+  }
+  return best?.size ?? null
+}
+
+/** How well a size matches the target fit, 0 to 100: each region scores by how near its ease is to the target, a too-tight one 0. Null when nothing was compared. */
+export function fitMatch(fit: Fit): number | null {
   const found = Object.entries(fit.regions) as [FitRegion, RegionFit][]
   if (found.length === 0) return null
   const scores = found.map(([region, r]) =>
-    r.level === 'too-tight' ? 0 : Math.min(1, Math.max(0, 1 - Math.abs(r.easeCm - targetEase(region, pref)) / spanOf(region))),
+    r.level === 'too-tight' ? 0 : Math.min(1, Math.max(0, 1 - Math.abs(r.easeCm - targetEase(region)) / spanOf(region))),
   )
   return Math.round((100 * scores.reduce((a, b) => a + b, 0)) / scores.length)
 }

@@ -417,33 +417,22 @@ describe('ProductPage size advice', () => {
     expect(checkedSizes().map((r) => (r as HTMLInputElement).value)).toEqual(['L'])
   })
 
-  it('follows the fit preference until the shopper picks a size', async () => {
+  it('shows the fit level of the shown size and picks a size when a level is clicked', async () => {
     const user = userEvent.setup()
     customer()
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Recommended: Size M' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'True to fit' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Regular' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('175 cm · 70 kg · 96 cm chest')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Fit preference' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Too Tight' }).parentElement).toHaveClass('@max-[34rem]:hidden')
+    expect(screen.getByRole('button', { name: 'Fitted' }).parentElement).not.toHaveClass('@max-[34rem]:hidden')
 
-    await user.click(screen.getByRole('radio', { name: 'Baggy' }))
-    expect(screen.getByRole('heading', { name: 'Recommended: Size L' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /^L\s?\(recommended\)$/ })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'XL' }))
+    expect(screen.getByRole('button', { name: 'Oversized' })).toHaveAttribute('aria-pressed', 'true')
 
-    await user.click(screen.getByRole('radio', { name: 'S' }))
-    await user.click(screen.getByRole('radio', { name: 'Snug' }))
+    await user.click(screen.getByRole('button', { name: 'Too Tight' }))
+    expect(screen.getByRole('button', { name: 'Too Tight' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('radio', { name: 'S' })).toBeChecked()
-    expect(screen.getByRole('heading', { name: 'Recommended: Size M' })).toBeInTheDocument()
-  })
-
-  it('moves between the fit preferences with the arrow keys', async () => {
-    const user = userEvent.setup()
-    customer()
-    renderPage()
-    await screen.findByRole('heading', { name: 'Recommended: Size M' })
-    screen.getByRole('radio', { name: 'True to fit' }).focus()
-    await user.keyboard('{ArrowRight}')
-    expect(screen.getByRole('radio', { name: 'Baggy' })).toBeChecked()
   })
 
   it('shows the match badge, the region rows and the edit link', async () => {

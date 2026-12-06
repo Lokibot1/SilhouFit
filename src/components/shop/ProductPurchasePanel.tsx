@@ -5,7 +5,7 @@ import { useBodyMeasurements } from '../../hooks/useBodyMeasurements'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useSizeGuide } from '../../hooks/useSizeGuide'
 import type { ProductVariant } from '../../service/fetchProductList'
-import { compareFit, fitWarning, recommendSize, type FitPreference } from '../../utils/arFit'
+import { compareFit, fitWarning, recommendSize, sizeForLevel, type FitLevel } from '../../utils/arFit'
 import { canTryOn } from '../../utils/arGarment'
 import { formatPeso } from '../../utils/format'
 import { BagIcon, CameraIcon, CartIcon, MinusIcon, PaletteIcon, PlusIcon, RulerIcon, StarIcon } from '../form/icons'
@@ -52,7 +52,6 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
   const sizes = sizesFor(product)
   const [color, setColor] = useState(product.colors.length === 1 ? product.colors[0].name : '')
   const [picked, setPicked] = useState('')
-  const [pref, setPref] = useState<FitPreference>('true')
   const { pathname, search } = useLocation()
   const user = useCurrentUser()
   // The size advice is for customers; staff have no body measurements.
@@ -62,10 +61,15 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
   const comparable = useMemo(() => guide.guide.rows.filter((r) => r.source !== 'none'), [guide.guide])
   const entered = measurements.entered
   // A size with none left in any colour is never the recommendation.
-  const recommended = entered ? recommendSize(entered, comparable.filter((r) => !optionSoldOut(product, 'size', r.size)), pref) : null
+  const recommended = entered ? recommendSize(entered, comparable.filter((r) => !optionSoldOut(product, 'size', r.size))) : null
+  // Picking a fit level selects the size that fits that way best.
+  const pickLevel = (level: FitLevel) => {
+    const s = entered ? sizeForLevel(entered, comparable.filter((r) => !optionSoldOut(product, 'size', r.size) && !pairSoldOut(r.size, color)), level) : null
+    if (s) setPicked(s)
+  }
   // Once one of size and colour is picked, the other's options that have none left in that pair cannot be chosen.
   const pairSoldOut = (s: string, c: string) => !!product.variants && !!s && !!c && choiceOf(product, s, c).stock === 0
-  // A customer's recommended size is selected until they pick one themselves; it follows the fit preference.
+  // A customer's recommended size is selected until they pick one themselves.
   const fitted = customer && recommended && sizes.includes(recommended) && !optionSoldOut(product, 'size', recommended) && !pairSoldOut(recommended, color)
   const size = picked || (fitted ? recommended : '')
   // Once size and colour are chosen, stock and price are those of that variant.
@@ -166,8 +170,7 @@ export function ProductPurchasePanel({ product, inCart, onAdd, onBuy, onTryOn }:
         warning={warning}
         noMatch={noMatch}
         entered={entered}
-        pref={pref}
-        onPref={setPref}
+        onLevel={pickLevel}
       />
     )
   }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Entered } from '../body-setup/measurements'
-import { fitMatch, LEVELS, type Fit, type FitLevel, type FitPreference, type FitRegion, type FitWarning } from '../../utils/arFit'
+import { fitMatch, LEVELS, type Fit, type FitLevel,type FitRegion, type FitWarning } from '../../utils/arFit'
 import { AlertIcon, CheckIcon, PencilIcon } from '../form/icons'
 import { FitWarningLine } from './SizeAdvice'
 
@@ -17,15 +17,11 @@ interface SizeFitCardProps {
   /** Every size of the piece is too tight for the user's measurements. */
   noMatch: boolean
   entered: Entered
-  pref: FitPreference
-  onPref: (pref: FitPreference) => void
+  /** Called with the fit level the shopper picks. */
+  onLevel: (level: FitLevel) => void
 }
 
-const PREFS: { value: FitPreference; label: string }[] = [
-  { value: 'snug', label: 'Snug' },
-  { value: 'true', label: 'True to fit' },
-  { value: 'baggy', label: 'Baggy' },
-]
+const LABEL: Record<FitLevel, string> = { 'too-tight': 'Too Tight', fitted: 'Fitted', regular: 'Regular', loose: 'Loose', oversized: 'Oversized' }
 const REGIONS: { region: FitRegion; label: string }[] = [
   { region: 'chest', label: 'Chest' },
   { region: 'waist', label: 'Waist' },
@@ -34,7 +30,7 @@ const REGIONS: { region: FitRegion; label: string }[] = [
   { region: 'sleeve', label: 'Sleeve' },
   { region: 'inseam', label: 'Inseam' },
 ]
-const VERDICT: Record<FitLevel, string> = { 'too-tight': 'Tight', fitted: 'Snug', regular: 'Ideal', loose: 'Relaxed', oversized: 'Full' }
+const VERDICT: Record<FitLevel, string> = { 'too-tight': 'Tight', fitted: 'Fitted', regular: 'Ideal', loose: 'Relaxed', oversized: 'Full' }
 const OVERALL: Record<FitLevel, string> = {
   'too-tight': 'Tight in places',
   fitted: 'Close to the body',
@@ -46,8 +42,7 @@ const TEXT = 'font-kral-mono text-base text-kral-fg md:text-sm'
 const BOX = 'mt-3 border p-3 transition-colors duration-200'
 const LINK =
   'kral-focus font-kral-mono flex min-h-11 w-fit shrink-0 cursor-pointer items-center gap-1.5 text-base font-medium text-kral-fg underline decoration-1 underline-offset-4 hover:decoration-kral-red-ink md:min-h-7 md:pointer-coarse:min-h-11 md:text-sm'
-const PREF_OPTION =
-  'kral-focus font-kral-mono flex min-h-11 cursor-pointer items-center border border-transparent px-1.5 text-xs whitespace-nowrap text-kral-muted transition-colors duration-150 hover:text-kral-fg data-[checked=true]:border-kral-fg data-[checked=true]:bg-kral-fg/10 data-[checked=true]:font-medium data-[checked=true]:text-kral-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-kral-red-ink md:min-h-7 md:pointer-coarse:min-h-11'
+const LEVEL_PILL = 'kral-focus font-kral-mono flex min-h-11 cursor-pointer items-center border px-1.5 text-xs whitespace-nowrap md:min-h-7 md:pointer-coarse:min-h-11'
 // Below sm the bar takes its own full-width line under the label and value.
 const ROW = 'grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1 sm:grid-cols-[5.5rem_1fr_9rem]'
 // Non-breaking spaces keep a number with its unit when the profile line wraps.
@@ -64,12 +59,15 @@ function profileLine(entered: Entered) {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
-/** The size recommendation as a compact card: the recommended size with its match, the user's measurements and fit preference, and how the shown size fits region by region. */
-export function SizeFitCard({ recommended, selected, fit, warning, noMatch, entered, pref, onPref }: SizeFitCardProps) {
+/** The size recommendation as a compact card: the recommended size with its match, the user's measurements and fit level, and how the shown size fits region by region. */
+export function SizeFitCard({ recommended, selected, fit, warning, noMatch, entered, onLevel }: SizeFitCardProps) {
   const shown = selected ?? recommended
   const regions = REGIONS.filter(({ region }) => fit?.regions[region] && entered[region] !== undefined)
-  const match = fit && regions.length > 0 ? fitMatch(fit, pref) : null
+  const match = fit && regions.length > 0 ? fitMatch(fit) : null
   const tight = fit?.overall === 'too-tight'
+  // The pills show five levels when wide, or three (the active level and its neighbours) when narrow.
+  const active = LEVELS.indexOf(fit?.overall ?? 'regular')
+  const start = Math.min(Math.max(active - 1, 0), LEVELS.length - 3)
   const profile = profileLine(entered)
   return (
     <div className={`${BOX} ${warning || noMatch ? 'border-2 border-kral-red-ink' : 'border-kral-rule'}`}>
@@ -102,21 +100,22 @@ export function SizeFitCard({ recommended, selected, fit, warning, noMatch, ente
 
       {fit && regions.length > 0 && shown && (
         <>
-          <div className="mt-2 flex flex-col gap-1 border border-kral-rule px-3 py-1 min-[28rem]:flex-row min-[28rem]:items-center min-[28rem]:justify-between min-[28rem]:gap-2">
+          <div className="@container mt-2 flex flex-col gap-1 border border-kral-rule px-3 py-1 min-[28rem]:flex-row min-[28rem]:items-center min-[28rem]:justify-between min-[28rem]:gap-2">
             {profile && <p className="font-kral-mono text-xs whitespace-nowrap text-kral-muted tabular-nums">{profile}</p>}
-            <fieldset>
-              <legend className="sr-only">Fit preference</legend>
-              <div className="flex flex-nowrap items-center gap-0.5">
-                {PREFS.map(({ value, label }) => (
-                  <label key={value} className="relative">
-                    <input type="radio" name="fit-preference" value={value} checked={pref === value} onChange={() => onPref(value)} className="peer sr-only" />
-                    <span data-checked={pref === value} className={PREF_OPTION}>
-                      {label}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <ul aria-label="Fit level" className="flex flex-nowrap items-center gap-0.5">
+              {LEVELS.map((level, n) => (
+                <li key={level} className={n < start || n > start + 2 ? '@max-[34rem]:hidden' : ''}>
+                  <button
+                    type="button"
+                    aria-pressed={n === active}
+                    onClick={() => onLevel(level)}
+                    className={`${LEVEL_PILL} ${n === active ? 'border-success bg-success/15 font-medium text-success' : 'border-transparent text-kral-muted hover:text-kral-fg'}`}
+                  >
+                    {LABEL[level]}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <h4 className="sr-only">How size {shown} fits you</h4>
@@ -166,7 +165,7 @@ export function SizeFitCard({ recommended, selected, fit, warning, noMatch, ente
 
 const Bar = ({ className }: { className: string }) => <div className={`bg-kral-porcelain dark:bg-kral-graphite ${className}`} />
 
-/** The card's shape (heading row, profile and preference box, region rows, fit line, warning line) while the measurements load. */
+/** The card's shape (heading row, profile and fit level box, region rows, fit line, warning line) while the measurements load. */
 export function SizeFitCardSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading your size recommendation" className={`${BOX} animate-pulse border-kral-rule`}>

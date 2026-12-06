@@ -143,33 +143,14 @@ describe('hips and inseam', () => {
   })
 })
 
-describe('fit preference', () => {
-  const sizes = [
-    { size: 'M', values: { chestWidthCm: 52 } },
-    { size: 'L', values: { chestWidthCm: 55 } },
-    { size: 'XL', values: { chestWidthCm: 62 } },
-  ]
-
-  it('picks a smaller size for snug and a larger one for baggy', () => {
-    expect(recommendSize(BODY, sizes, 'snug')).toBe('M')
-    expect(recommendSize(BODY, sizes, 'baggy')).toBe('XL')
-  })
-
-  it('defaults to true to fit', () => {
-    expect(recommendSize(BODY, sizes)).toBe(recommendSize(BODY, sizes, 'true'))
-  })
-})
-
 describe('fitMatch', () => {
   it('is 100 at the target ease and falls off with the distance from it', () => {
     const fit = compareFit(BODY, { chestWidthCm: 54 }) // ease 8
     expect(fitMatch(fit)).toBe(100)
-    expect(fitMatch(fit, 'snug')).toBe(77)
-    expect(fitMatch(fit, 'baggy')).toBe(55)
   })
 
   it('is clamped at 0, and 0 for a region that is too tight', () => {
-    expect(fitMatch(compareFit(BODY, { chestWidthCm: 65 }), 'snug')).toBe(0) // ease 30
+    expect(fitMatch(compareFit(BODY, { chestWidthCm: 65 }))).toBe(0) // ease 30
     expect(fitMatch(compareFit(BODY, { chestWidthCm: 49 }))).toBe(0)
   })
 
