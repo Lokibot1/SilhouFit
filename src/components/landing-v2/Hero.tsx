@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { SiteHeader } from './SiteHeader'
 import { WORDMARK } from './wordmark'
 
@@ -89,6 +90,15 @@ export function Hero() {
 
   return (
     <>
+      {/* React hoists this into <head>, so the backdrop starts downloading before the section paints. */}
+      <link
+        rel="preload"
+        as="image"
+        href="/images/brand/walkers-2x.webp"
+        imageSrcSet="/images/brand/walkers-1x.webp 1100w, /images/brand/walkers-2x.webp 1600w"
+        imageSizes="(min-width: 1024px) 90vw, 150vw"
+        fetchPriority="high"
+      />
       <SiteHeader ref={headerRef} landing onLogoClick={toTop} />
 
       <section ref={heroRef} className="sv2-hero" aria-label="KRAL introduction">
@@ -161,16 +171,25 @@ export function Hero() {
           </svg>
         </div>
 
-        <div className="sv2-foot">
+
+        <div className="sv2-hero-copy">
           <h1 ref={titleRef} tabIndex={-1} className="sr-only">
             KRAL
           </h1>
+          <h2 className="sv2-hero-head" data-rise="1">
+            Try it on in AR. Know your size before you buy.
+          </h2>
           <p className="sv2-hero-sub" data-rise="2">
-            Preview how a garment sits on your own body, right in the browser. No headset, no kiosk.
+            SilhouFit previews how each garment fits your body in your browser and recommends your size, so you stop guessing.
           </p>
-          <p className="sv2-meta" data-rise="4">
-            <span className="sv2-name">SilhouFit</span>
-          </p>
+          <div className="sv2-hero-cta">
+            <Link to="/shop" className="sv2-btn sv2-btn--hero" data-rise="3">
+              Try it on
+            </Link>
+            <p className="sv2-hero-trust" data-rise="4">
+              No headset &nbsp;·&nbsp; No kiosk &nbsp;·&nbsp; Works on any phone or laptop
+            </p>
+          </div>
         </div>
       </section>
     </>

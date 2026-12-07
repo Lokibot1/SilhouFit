@@ -231,6 +231,7 @@
   --mark-h: calc(0.2394 * var(--mark-w)); /* the wordmark band's height: (1120 + 2 x 60) / (5060 + 2 x 60) of its width */
   --letters-b: calc(0.954 * var(--mark-h)); /* where the glyphs end inside the band */
   --copy-h: max(10rem, calc(190 * var(--u))); /* the overlay copy at the bottom (its type scales with --u) */
+  --fig-lift: 0.07; /* how far up the figures ride: the central man's cap overlaps the wordmark's lower edge by (lift - 0.0158) x the figures' width */
   --fig-k: 1; /* how much wider than the viewport the figures may grow (phones crop the walkers to keep the man large) */
   /* Edge to edge on desktop; on narrow screens wider than the viewport, up to what fits between the wordmark and the copy
      (the figures plus their reflection take 0.42 of their width in height). */
@@ -243,6 +244,7 @@
 }
 @media (max-width: 1023.98px) {
   .sv2-hero {
+    --fig-lift: 0.04;
     --fig-k: 3;
   }
 }
@@ -259,7 +261,7 @@
   position: absolute;
   left: 50%;
   /* The man's cap is 4.5% down the 7:4 frame (0.0158 of its width); it dips 1.2% of the width into the letters. */
-  top: calc(var(--letters-b) - 0.0278 * var(--fig-w));
+  top: calc(var(--letters-b) - var(--fig-lift) * var(--fig-w));
   transform: translateX(-50%);
   width: var(--fig-w);
   aspect-ratio: 1600 / 560;
@@ -503,14 +505,6 @@ a.sv2-logo:hover {
 .sv2-profile-btn:hover {
   background: var(--sv2-surface);
 }
-.sv2-meta .sv2-name {
-  font-size: 1.35em;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--sv2-red-text);
-  text-decoration: underline 2px var(--sv2-red);
-  text-underline-offset: 0.35em;
-}
 .sv2-mark {
   position: relative; /* above .sv2-glyph */
   display: block;
@@ -522,59 +516,96 @@ a.sv2-logo:hover {
   fill: var(--sv2-page-bg);
 }
 
-.sv2-foot {
+/* A small card over the central man's trousers (the walkers and his head and jacket stay clear). Its backing is a soft page-coloured pool, just enough for 4.5:1. */
+.sv2-hero-copy {
   position: absolute;
-  inset: auto 0 0 0;
+  left: 50%;
+  bottom: 0.75rem;
   z-index: 5; /* above the figures */
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(14 * var(--u));
-  padding: calc(40 * var(--u)) 1rem calc(20 * var(--u));
+  --pool-a: color-mix(in srgb, var(--sv2-page-bg) 95%, transparent);
+  --pool-b: color-mix(in srgb, var(--sv2-page-bg) 70%, transparent);
+  width: min(28rem, calc(100% - 1.5rem));
+  padding: 0.5rem;
   text-align: center;
   color: var(--sv2-page-fg);
 }
-/* Where the figures run behind the copy: a soft page-coloured pool keeps it above 4.5:1 in both themes. */
-.sv2-foot::before {
+.sv2-hero-copy::before,
+.sv2-hero-copy::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -3.5rem -5.5rem;
   z-index: -1;
-  background: radial-gradient(ellipse 55% 100% at 50% 65%, var(--sv2-page-bg) 35%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
-  mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  filter: blur(8px);
   pointer-events: none;
 }
-.sv2-hero-title {
-  font-size: max(1.05rem, calc(34 * var(--u)));
-  font-weight: 300;
-  line-height: 1.15;
-  letter-spacing: 0.01em;
+/* A loose brush stroke of page colour: layered, feathered blobs, darkest behind the text, ragged and uneven toward the edges. */
+.sv2-hero-copy::before {
+  background:
+    radial-gradient(ellipse 46% 40% at 50% 52%, var(--pool-a) 55%, transparent),
+    radial-gradient(ellipse 36% 34% at 30% 42%, var(--pool-a) 40%, transparent),
+    radial-gradient(ellipse 40% 30% at 66% 66%, var(--pool-a) 45%, transparent);
+  transform: rotate(-2deg);
 }
-.sv2-hero-title span {
-  display: block;
+.sv2-hero-copy::after {
+  background:
+    radial-gradient(ellipse 30% 38% at 76% 46%, var(--pool-a) 35%, transparent),
+    radial-gradient(ellipse 34% 24% at 22% 66%, var(--pool-a) 35%, transparent),
+    radial-gradient(ellipse 40% 22% at 56% 28%, var(--pool-b), transparent);
+  transform: rotate(3deg);
+}
+.sv2-hero-head {
+  text-wrap: balance;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--sv2-page-fg);
 }
 .sv2-hero-sub {
-  max-width: 34rem;
-  font-size: max(0.875rem, calc(14 * var(--u)));
+  max-width: 27rem;
+  margin-top: 0.5rem;
+  text-wrap: balance;
+  font-size: 0.75rem;
   font-weight: 300;
   line-height: 1.5;
   color: var(--sv2-text-soft);
 }
-.sv2-meta {
+/* The one call to action: Brand red with white text; inverts on hover. */
+.sv2-hero-cta {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1rem;
-  font-size: max(0.75rem, calc(11 * var(--u)));
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--sv2-text-soft);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
 }
-.sv2-meta span:not(:first-child)::before {
-  content: "// ";
-  color: var(--sv2-red-text);
+.sv2-btn--hero {
+  padding: 14px 28px;
+  min-height: 44px;
+  border-color: var(--sv2-red);
+  background: var(--sv2-red);
+  color: #fff;
+  font-size: 0.875rem;
+  letter-spacing: 0.14em;
+  transition-duration: 0.2s;
+}
+.sv2-btn--hero:hover {
+  background: #fff;
+  color: var(--sv2-red);
+}
+.sv2 .sv2-btn--hero:focus-visible {
+  outline-color: var(--sv2-page-fg);
+  outline-offset: 4px;
+}
+.sv2-hero-trust {
+  font-size: 0.625rem;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--sv2-text-soft);
 }
 
 /* Narrow: the tagline gives way before the bar crowds it. */
@@ -757,7 +788,20 @@ a.sv2-logo:hover {
     font-size: clamp(1.05rem, 5.6vw, 1.75rem);
   }
   .sv2-hero-sub {
-    display: none;
+    font-size: 0.875rem;
+  }
+  .sv2-hero-copy {
+    bottom: 4.25rem; /* above the chat button */
+    padding-inline: 0;
+  }
+  .sv2-btn--hero {
+    width: 100%;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .sv2-hero-sub {
+    font-size: 0.8125rem; /* three lines at 320px */
   }
 }
 

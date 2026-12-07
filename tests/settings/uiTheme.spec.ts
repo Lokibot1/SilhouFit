@@ -37,7 +37,7 @@ test('the hero and its header look the same in both themes', async ({ page }) =>
         const css = getComputedStyle(node)
         return [css.fontFamily, css.borderRadius, css.color, css.backgroundColor, css.letterSpacing].join('|')
       }
-      return ['.sv2-hero', '.sv2-hero-sub', '.sv2-meta', '.sv2-header', '.sv2-btn', '.sv2-links a'].map(style)
+      return ['.sv2-hero', '.sv2-hero-sub', '.sv2-hero-trust', '.sv2-header', '.sv2-btn', '.sv2-links a'].map(style)
     })
 
   await page.goto('/')
